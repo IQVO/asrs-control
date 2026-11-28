@@ -1,0 +1,20 @@
+{
+  "name": "com.warehouse.wes/asrs-control",
+  "version": "0.1.2",
+  "title": "Asrs Control MCP",
+  "description": "Store and retrieve containers in the automated storage and retrieval system at the throughput the WCS needs, and own where each container sits inside the rack: position assignment, one storage job per aisle at a time, port presentation, reshuffles and PackML equipment state, over a telegram protocol on MQTT to the shuttles and lifts.",
+  "websiteUrl": "https://iqvo.github.io/asrs-control/",
+  "repository": {
+    "url": "https://github.com/IQVO/asrs-control",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/asrs-control",
+      "protocolVersions": [
+        "2026-07-28"
+      ]
+    }
+  ]
+}
