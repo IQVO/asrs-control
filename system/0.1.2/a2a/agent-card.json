@@ -1,0 +1,64 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://asrs-control-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "asrs-control agent (read-only): the WCS subsystem controller of the automated storage and retrieval systems. It answers where one storage job stands and how much capacity an AS/RS has. It never changes data: requesting and cancelling jobs and confirming pickups stay on the REST API.",
+  "name": "asrs-control",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/asrs-control"
+  },
+  "skills": [
+    {
+      "description": "Answer one STORE or RETRIEVE job as asrs-control recorded it: kind, container, port, status (QUEUED, DISPATCHED, ACKNOWLEDGED, CANCEL_REQUESTED, AWAITING_ARRIVAL, DONE, FAILED, CANCELLED), the failure reason and PLC reason code, accepted and ended times. Arguments: asrsId and storageJobId (both required). Answers a 404 problem for an unknown AS/RS or job. Persists nothing.",
+      "examples": [
+        "{\"skill\":\"job_status\",\"arguments\":{\"asrsId\":\"ASRS1\",\"storageJobId\":\"sj-3f2a\"}}"
+      ],
+      "id": "job_status",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Storage job status",
+      "tags": [
+        "asrs",
+        "storage-job",
+        "read",
+        "authority:L1"
+      ]
+    },
+    {
+      "description": "Answer one AS/RS's capacity snapshot (what AsrsCapacityChanged publishes): units total and available, positions total and free, open external jobs. Arguments: asrsId (required). Answers a 404 problem for an unknown AS/RS. Persists nothing.",
+      "examples": [
+        "{\"skill\":\"asrs_capacity\",\"arguments\":{\"asrsId\":\"ASRS1\"}}"
+      ],
+      "id": "asrs_capacity",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "AS/RS capacity",
+      "tags": [
+        "asrs",
+        "capacity",
+        "read",
+        "authority:L1"
+      ]
+    }
+  ],
+  "version": "1ed1375-arm64"
+}

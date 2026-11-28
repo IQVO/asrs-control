@@ -1,0 +1,204 @@
+# asrs-control 0.1.2 (v0.1.2, 1ed1375) - System Assets & Interaction Standard v0.4
+# Interactions of asrs-control (STANDARD.md Part B): every call this context
+# MAKES (technology + operation + business) and every event it consumes.
+#
+# Outbound rest / mcp / a2a interactions: NONE. CLAUDE.md hard rule 4: no outbound
+# calls to sibling contexts without an ADR; cross-context facts leave as events only.
+# The only technology this context uses toward other contexts is event.publish,
+# through the transactional outbox drained by the cmd/api relay.
+#
+# Subscriptions: NONE. This context consumes no Kafka topic (.claude/rules/
+# integration-events.md "Consumed types: None"). The MQTT PLC link
+# (asrs/v1/{asrsId}/down|up, telegram protocol v1) is not CloudEvents and is not an
+# invocation the standard models: its up telegrams appear below as `schedule`
+# triggers (the closest trigger kind) named "mqtt up telegram <TYPE>".
+#
+# useCase is `Service`: the application layer is one Service (internal/application/
+# usecases/service.go); its methods HandleUp, HandleAck, HandleExpired, RequestStore,
+# RequestRetrieve and Cancel are the use cases. MCP tools and A2A skills are read-only
+# (ADR 0005) so none triggers an event.
+apiVersion: warehouse/interactions/v1
+application: application.yaml
+
+interactions:
+  # --- ContainerStored
+  - id: service-publish-container-stored
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlEvents
+      effect: write
+      event: { channel: warehouse.asrs-control.events, type: com.warehouse.wes.asrs-control.storagejob.ContainerStored }
+    business:
+      capability: asrs.storage-job
+      process: storage-job-completion
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: "mqtt up telegram JOB_DONE", actor: system }
+      purpose: Announce that a store job's container is in the rack, so material-flow-control can close its transport leg (no rack position is published).
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-container-stored-analytics
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlAnalytics
+      effect: write
+      event: { channel: warehouse.asrs-control.analytics, type: com.warehouse.wes.asrs-control.storagejob.ContainerStored }
+    business:
+      capability: asrs.storage-job
+      process: storage-job-completion
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: "mqtt up telegram JOB_DONE", actor: system }
+      purpose: Analytics copy of ContainerStored for the data platform (same id and data, analytics dataschema).
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- ContainerPresentedAtPort
+  - id: service-publish-container-presented-at-port
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlEvents
+      effect: write
+      event: { channel: warehouse.asrs-control.events, type: com.warehouse.wes.asrs-control.storagejob.ContainerPresentedAtPort }
+    business:
+      capability: asrs.storage-job
+      process: storage-job-completion
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: "mqtt up telegram PORT_ARRIVAL", actor: system }
+      purpose: Announce that a retrieved container arrived at its output port, with the scan result (READ, NO_READ or MISMATCH), in request order per port.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-container-presented-at-port-analytics
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlAnalytics
+      effect: write
+      event: { channel: warehouse.asrs-control.analytics, type: com.warehouse.wes.asrs-control.storagejob.ContainerPresentedAtPort }
+    business:
+      capability: asrs.storage-job
+      process: storage-job-completion
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: "mqtt up telegram PORT_ARRIVAL", actor: system }
+      purpose: Analytics copy of ContainerPresentedAtPort for the data platform (same id and data, analytics dataschema).
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- StorageJobFailed
+  - id: service-publish-storage-job-failed
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlEvents
+      effect: write
+      event: { channel: warehouse.asrs-control.events, type: com.warehouse.wes.asrs-control.storagejob.StorageJobFailed }
+    business:
+      capability: asrs.storage-job
+      process: storage-job-failure
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: createStorageJob, actor: system }
+        - { kind: api, via: rest, ref: cancelStorageJob, actor: system }
+        - { kind: schedule, ref: "mqtt up telegram JOB_FAILED", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram UNIT_STATE", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram ACK", actor: system }
+      purpose: Announce that an external store or retrieve job ended without its outcome or was cancelled, with the reason, so material-flow-control re-plans or fails the transport.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-storage-job-failed-analytics
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlAnalytics
+      effect: write
+      event: { channel: warehouse.asrs-control.analytics, type: com.warehouse.wes.asrs-control.storagejob.StorageJobFailed }
+    business:
+      capability: asrs.storage-job
+      process: storage-job-failure
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: createStorageJob, actor: system }
+        - { kind: api, via: rest, ref: cancelStorageJob, actor: system }
+        - { kind: schedule, ref: "mqtt up telegram JOB_FAILED", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram UNIT_STATE", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram ACK", actor: system }
+      purpose: Analytics copy of StorageJobFailed for the data platform (same id and data, analytics dataschema).
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- EquipmentStateChanged
+  - id: service-publish-equipment-state-changed
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlEvents
+      effect: write
+      event: { channel: warehouse.asrs-control.events, type: com.warehouse.wes.asrs-control.equipmentunit.EquipmentStateChanged }
+    business:
+      capability: asrs.equipment-unit
+      process: equipment-state-tracking
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: "mqtt up telegram UNIT_STATE", actor: system }
+      purpose: Announce a PackML state change (IDLE, EXECUTE, HELD) of an aisle's shuttle-and-lift unit.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-equipment-state-changed-analytics
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlAnalytics
+      effect: write
+      event: { channel: warehouse.asrs-control.analytics, type: com.warehouse.wes.asrs-control.equipmentunit.EquipmentStateChanged }
+    business:
+      capability: asrs.equipment-unit
+      process: equipment-state-tracking
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: "mqtt up telegram UNIT_STATE", actor: system }
+      purpose: Analytics copy of EquipmentStateChanged for the data platform (same id and data, analytics dataschema).
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- AsrsCapacityChanged
+  - id: service-publish-asrs-capacity-changed
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlEvents
+      effect: write
+      event: { channel: warehouse.asrs-control.events, type: com.warehouse.wes.asrs-control.asrs.AsrsCapacityChanged }
+    business:
+      capability: asrs.capacity
+      process: capacity-reporting
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: createStorageJob, actor: system }
+        - { kind: api, via: rest, ref: cancelStorageJob, actor: system }
+        - { kind: schedule, ref: "mqtt up telegram JOB_DONE", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram JOB_FAILED", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram UNIT_STATE", actor: system }
+      purpose: Announce the AS/RS's units available, free positions and open jobs whenever the snapshot moved, feeding material-flow-control's subsystem capacity.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-asrs-capacity-changed-analytics
+    technology: event.publish
+    operation:
+      asset: asrs-control/asyncapi
+      id: receiveAsrsControlAnalytics
+      effect: write
+      event: { channel: warehouse.asrs-control.analytics, type: com.warehouse.wes.asrs-control.asrs.AsrsCapacityChanged }
+    business:
+      capability: asrs.capacity
+      process: capacity-reporting
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: createStorageJob, actor: system }
+        - { kind: api, via: rest, ref: cancelStorageJob, actor: system }
+        - { kind: schedule, ref: "mqtt up telegram JOB_DONE", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram JOB_FAILED", actor: system }
+        - { kind: schedule, ref: "mqtt up telegram UNIT_STATE", actor: system }
+      purpose: Analytics copy of AsrsCapacityChanged for the data platform (same id and data, analytics dataschema).
+      criticality: best-effort
+      onFailure: outbox-retry
