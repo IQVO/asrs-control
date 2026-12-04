@@ -127,6 +127,7 @@ paths:
   /asrs/{asrsId}/ports/{portId}/pickups:
     post:
       operationId: confirmPortPickup
+      x-no-event-reason: "Releases the in-memory port state machine only (the PLC reports no removal); no domain fact leaves the context."
       summary: Confirm a container was taken from an output port
       description: material-flow-control confirms the handoff; the next retrieve to the port can then be presented. The PLC reports no removal, so this call is the only signal.
       tags: [asrs]
