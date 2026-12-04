@@ -1,0 +1,70 @@
+---
+id: get-asrs-performance-report
+title: "AS/RS KPIs per UTC day"
+description: "Per AS/RS and UTC day, from this context's own facts only (definitions: the WCS KPI page, docs/docs/operations/wcs-kpi-definitions.md). Throughput: containers_stored (ContainerStored, by stored_at) and containers_presented (ContainerPresentedAtPort, by presented_at), per port, and throughput_per_hour = (stored + presented) / observed hours of the day. Failures: jobs_failed (StorageJobFailed) with failures_by_reason (at most 5 reasons, most frequent first, ties by reason) and failures_other, so the total is exact. Availability, FEM 9.222: units n (identical aisles, k = 1/n); observed_seconds tE (the day up to now; unattended time is not published, so none is subtracted); operating_seconds tBtr (seconds with open_jobs > 0); downtime_seconds (sum of the HELD intervals over the units, element-seconds); faults (HELD intervals that closed that day; an automatic retry that never enters HELD is not a fault, FEM 4.6.3); eta_e = (tE - sum k*tA) / tE; eta_btr, the same over operating time with the downtime inside it; mttr_seconds (mean whole fault); mtbf_seconds = (n*tE - sum tA) / faults; availability = MTBF / (MTBF + MTTR). Documented nulls (listed in not_yet): port_utilisation needs storagejob.PortReleased, and downtime_sub_periods (tA1..tA4) need the WF-2 alarm lifecycle. A ratio with no denominator is null, never zero. Days with no fact and no fault are omitted. The response carries the projection's freshness (the same as GET /reports/freshness)."
+sidebar_label: "AS/RS KPIs per UTC day"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: docs/api-reference/rest/asrs-control-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"AS/RS KPIs per UTC day"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/reports/asrs-performance"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Per AS/RS and UTC day, from this context's own facts only (definitions: the WCS KPI page, docs/docs/operations/wcs-kpi-definitions.md). Throughput: containers_stored (ContainerStored, by stored_at) and containers_presented (ContainerPresentedAtPort, by presented_at), per port, and throughput_per_hour = (stored + presented) / observed hours of the day. Failures: jobs_failed (StorageJobFailed) with failures_by_reason (at most 5 reasons, most frequent first, ties by reason) and failures_other, so the total is exact. Availability, FEM 9.222: units n (identical aisles, k = 1/n); observed_seconds tE (the day up to now; unattended time is not published, so none is subtracted); operating_seconds tBtr (seconds with open_jobs > 0); downtime_seconds (sum of the HELD intervals over the units, element-seconds); faults (HELD intervals that closed that day; an automatic retry that never enters HELD is not a fault, FEM 4.6.3); eta_e = (tE - sum k*tA) / tE; eta_btr, the same over operating time with the downtime inside it; mttr_seconds (mean whole fault); mtbf_seconds = (n*tE - sum tA) / faults; availability = MTBF / (MTBF + MTTR). Documented nulls (listed in not_yet): port_utilisation needs storagejob.PortReleased, and downtime_sub_periods (tA1..tA4) need the WF-2 alarm lifecycle. A ratio with no denominator is null, never zero. Days with no fact and no fault are omitted. The response carries the projection's freshness (the same as GET /reports/freshness).
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-asrs-performance-report.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-asrs-performance-report.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-asrs-performance-report.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

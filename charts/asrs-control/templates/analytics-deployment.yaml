@@ -1,0 +1,89 @@
+{{- if include "asrs-control.analyticsEnabled" . }}
+{{- include "asrs-control.requireAnalytics" . -}}
+{{- /*
+The analytics read side (ADR 0006), OFF by default (analytics.enabled). Two layouts of the SAME two containers
+(templates/_analytics.tpl):
+
+  analytics.colocate=false (default)  two Deployments, <release>-projector and <release>-reports: the fleet's shape.
+  analytics.colocate=true             ONE Deployment <release>-analytics with both containers: +1 pod per
+                                      controller instead of +2 (warehouse-infra ADR 0012 pattern, capacity step 3).
+                                      One pod holds the writer DSN and the reader DSN; both already live in one Secret.
+
+The reports Service (analytics-reports-service.yaml) selects whichever component is rendered.
+*/ -}}
+{{- if include "asrs-control.analyticsColocated" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "asrs-control.analyticsFullname" . }}
+  labels:
+    {{- include "asrs-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics
+spec:
+  replicas: 1
+  {{- with .Values.analytics.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "asrs-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: analytics
+  template:
+    metadata:
+      labels:
+        {{- include "asrs-control.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: analytics
+    spec:
+      {{- include "asrs-control.analytics.podSpec" . | nindent 6 }}
+      containers:
+        {{- include "asrs-control.analytics.projectorContainer" . | nindent 8 }}
+        {{- include "asrs-control.analytics.reportsContainer" . | nindent 8 }}
+{{- else }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "asrs-control.projectorFullname" . }}
+  labels:
+    {{- include "asrs-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics-projector
+spec:
+  replicas: {{ .Values.analytics.projector.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "asrs-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: analytics-projector
+  template:
+    metadata:
+      labels:
+        {{- include "asrs-control.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: analytics-projector
+    spec:
+      {{- include "asrs-control.analytics.podSpec" . | nindent 6 }}
+      containers:
+        {{- include "asrs-control.analytics.projectorContainer" . | nindent 8 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "asrs-control.reportsFullname" . }}
+  labels:
+    {{- include "asrs-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics-reports
+spec:
+  replicas: {{ .Values.analytics.reports.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "asrs-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: analytics-reports
+  template:
+    metadata:
+      labels:
+        {{- include "asrs-control.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: analytics-reports
+    spec:
+      {{- include "asrs-control.analytics.podSpec" . | nindent 6 }}
+      containers:
+        {{- include "asrs-control.analytics.reportsContainer" . | nindent 8 }}
+{{- end }}
+{{- end }}

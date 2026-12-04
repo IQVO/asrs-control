@@ -1,0 +1,25 @@
+# Used by `helm lint` / `ct lint`: the analytics read side (ADR 0006) switched on, colocated in one pod, with the
+# Kong reports route. Dummy values, no password; nothing here is ever dialled. test_analytics.py renders the other
+# layouts itself.
+database:
+  url: postgres://asrs:***@postgres:5432/asrs_control?sslmode=disable
+kafka:
+  brokers: kafka:9092
+gatewayApi:
+  enabled: true
+  parentRefs:
+    - name: warehouse-gateway
+      namespace: kong
+      sectionName: http
+analytics:
+  enabled: true
+  colocate: true
+  database:
+    existingSecret: asrs-control-analytics-db
+  reports:
+    route:
+      enabled: true
+      parentRefs:
+        - name: warehouse-gateway
+          namespace: kong
+          sectionName: http

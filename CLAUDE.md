@@ -11,7 +11,7 @@ or the stock ledger (inventory-storage), which container moves when (fulfillment
 material-flow-control), transport beyond its ports (material-flow-control, amr-fleet-control) or the AS/RS as a
 building location (facility-layout). Richest aggregate: package `storagejob`. Binaries: `cmd/api` (REST on :8080,
 one MQTT link per AS/RS, the outbox relay), and the read-only agent surfaces `cmd/mcp` (MCP, :8090) and `cmd/a2a` (A2A,
-:8093) over the same read use cases (ADR 0005; no write tool or skill without a new ADR, `TestAgentSurfacesAreReadOnly`).
+:8093) over the same read use cases (ADR 0005; no write tool or skill without a new ADR, `TestAgentSurfacesAreReadOnly`); and the optional analytics read side, `cmd/asrs-projector` and `cmd/asrs-reports` (ADR 0006, `.claude/rules/analytics.md`).
 
 ## Hard rules (each one cost an incident or is fitness-tested)
 

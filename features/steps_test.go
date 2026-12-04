@@ -28,6 +28,8 @@ type world struct {
 	err    error
 	acks   []string
 	seq    int
+	clock  *memory.Clock
+	an     analyticsState // the analytics read side of the scenario (analytics_steps_test.go)
 }
 
 var slugs = map[error]string{
@@ -43,10 +45,11 @@ func (w *world) anAsrs(id string, aisles, levels, slots int) error {
 	}
 	st := memory.NewStore()
 	w.ctx, w.asrs, w.byBox = context.Background(), id, map[string]string{}
+	w.clock = memory.NewClock(time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC))
 	w.jobs, w.events, w.down = memory.NewStorageJobs(st), memory.NewEvents(st), memory.NewDownlink()
 	svc, err := usecases.New(usecases.Deps{Layouts: []layout.Layout{l}, UoW: memory.NewUnitOfWork(st), Maps: memory.NewStorageMaps(st),
 		Jobs: w.jobs, Units: memory.NewUnits(st), Capacity: memory.NewCapacities(st), Telegrams: memory.NewTelegrams(st),
-		Events: w.events, Downlink: w.down, Clock: memory.NewClock(time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)),
+		Events: w.events, Downlink: w.down, Clock: w.clock,
 		IDs: memory.NewIDs("id-"), Velocity: usecases.VelocityPolicy{Window: 24 * time.Hour, FastRetrievals: 3}})
 	if err != nil {
 		return err
@@ -250,4 +253,5 @@ func InitializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^the next command is a "([^"]*)" of "([^"]*)"$`, w.nextCommand)
 	sc.Step(`^(\d+) "([^"]*)" events? (?:was|were) published$`, w.eventCount)
 	sc.Step(`^the only events naming "([^"]*)" are "([^"]*)"$`, w.onlyEventsNaming)
+	registerAnalyticsSteps(sc, w)
 }

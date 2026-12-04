@@ -103,3 +103,56 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- fail "terminationGracePeriodSeconds must be at least 15 (10 s HTTP drain plus the relay and MQTT shutdown)" }}
 {{- end }}
 {{- end }}
+
+{{/*
+The analytics read side (ADR 0006). analytics.enabled renders it; analytics.colocate (the ADR 0012 pattern of
+agents.colocate, warehouse-infra capacity step 3) puts the projector and the reports container in ONE
+<release>-analytics pod instead of two Deployments, so the read side costs one pod, not two.
+*/}}
+{{- define "asrs-control.analyticsEnabled" -}}
+{{- if (.Values.analytics | default dict).enabled }}true{{ end -}}
+{{- end }}
+
+{{/* "true" iff analytics is enabled AND colocated; else empty. */}}
+{{- define "asrs-control.analyticsColocated" -}}
+{{- if and (.Values.analytics | default dict).enabled (.Values.analytics | default dict).colocate }}true{{ end -}}
+{{- end }}
+
+{{- define "asrs-control.analyticsFullname" -}}
+{{- printf "%s-analytics" (include "asrs-control.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "asrs-control.projectorFullname" -}}
+{{- printf "%s-projector" (include "asrs-control.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "asrs-control.reportsFullname" -}}
+{{- printf "%s-reports" (include "asrs-control.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "asrs-control.analyticsSecretName" -}}
+{{- default (printf "%s-analytics-db" (include "asrs-control.fullname" .)) .Values.analytics.database.existingSecret }}
+{{- end }}
+
+{{/* The component label the reports Service selects: the shared pod when colocated, else the reports Deployment. */}}
+{{- define "asrs-control.reportsComponent" -}}
+{{- ternary "analytics" "analytics-reports" (eq (include "asrs-control.analyticsColocated" .) "true") }}
+{{- end }}
+
+{{/* Mandatory analytics values: the read side runs on a real analytical Postgres and Kafka only. */}}
+{{- define "asrs-control.requireAnalytics" -}}
+{{- if and (not .Values.analytics.database.existingSecret) (not .Values.analytics.database.projectorUrl) }}
+{{- fail "analytics.database.existingSecret or analytics.database.projectorUrl is required: the projector writes the analytical Postgres" }}
+{{- end }}
+{{- if not .Values.kafka.brokers }}
+{{- fail "kafka.brokers is required: the projector consumes warehouse.asrs-control.analytics" }}
+{{- end }}
+{{- if and (include "asrs-control.analyticsColocated" .) (or (ne (int .Values.analytics.projector.replicaCount) 1) (ne (int .Values.analytics.reports.replicaCount) 1)) }}
+{{- fail "analytics.colocate runs one pod: analytics.projector.replicaCount and analytics.reports.replicaCount must both be 1" }}
+{{- end }}
+{{- range .Values.extraEnv }}
+{{- if has .name (list "ENVIRONMENT" "SERVICE_VERSION" "OTEL_EXPORTER_OTLP_ENDPOINT" "OTEL_SERVICE_NAME") }}
+{{- fail (printf "extraEnv must not set %s: the chart renders it from otel.*, environment or serviceVersion" .name) }}
+{{- end }}
+{{- end }}
+{{- end }}
