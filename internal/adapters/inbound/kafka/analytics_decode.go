@@ -1,0 +1,118 @@
+package kafka
+
+import (
+	"fmt"
+	"time"
+
+	ce "github.com/cloudevents/sdk-go/v2/event"
+
+	"github.com/IQVO/asrs-control/internal/adapters/kafka/cloudevents"
+	"github.com/IQVO/asrs-control/internal/analytics/report"
+)
+
+// The CloudEvents entity segments of the projected types, as the outbox
+// encoder writes them (apis/asyncapi.yaml): the storage job aggregate's three
+// facts, the equipment unit's and the AS/RS's.
+const (
+	entityStorageJob    = "storagejob"
+	entityEquipmentUnit = "equipmentunit"
+	entityAsrs          = "asrs"
+)
+
+// projectedKinds maps the FULL CloudEvents type of each projected event
+// (ADR 0006) to its report.Kind. Every type this context publishes today is
+// projected; a type a later wave adds is skipped until it is projected too.
+func projectedKinds() map[string]report.Kind {
+	return map[string]report.Kind{
+		cloudevents.Type(entityStorageJob, string(report.KindContainerStored)):    report.KindContainerStored,
+		cloudevents.Type(entityStorageJob, string(report.KindContainerPresented)): report.KindContainerPresented,
+		cloudevents.Type(entityStorageJob, string(report.KindJobFailed)):          report.KindJobFailed,
+		cloudevents.Type(entityEquipmentUnit, string(report.KindUnitState)):       report.KindUnitState,
+		cloudevents.Type(entityAsrs, string(report.KindCapacity)):                 report.KindCapacity,
+	}
+}
+
+// analyticsData is the union of the payload fields the projection reads,
+// hand-mirrored from apis/asyncapi.yaml (never imported from the encoder).
+// Everything else is ignored by design: the free-form `reference`, the scanned
+// container id and the PLC timestamp never reach the analytical model. An
+// absent timestamp stays zero.
+type analyticsData struct {
+	StorageJobID string `json:"storage_job_id"`
+	AsrsID       string `json:"asrs_id"`
+	ContainerID  string `json:"container_id"`
+	PortID       string `json:"port_id"`
+
+	StoredAt    time.Time `json:"stored_at"`
+	PresentedAt time.Time `json:"presented_at"`
+	FailedAt    time.Time `json:"failed_at"`
+	ChangedAt   time.Time `json:"changed_at"`
+	MeasuredAt  time.Time `json:"measured_at"`
+
+	ScanResult string `json:"scan_result"`
+	JobKind    string `json:"job_kind"`
+	Reason     string `json:"reason"`
+	PLCReason  string `json:"plc_reason"`
+
+	UnitID        string `json:"unit_id"`
+	Aisle         int    `json:"aisle"`
+	State         string `json:"state"`
+	PreviousState string `json:"previous_state"`
+
+	UnitsTotal     int `json:"units_total"`
+	UnitsAvailable int `json:"units_available"`
+	OpenJobs       int `json:"open_jobs"`
+}
+
+// toEvent decodes and validates a CloudEvent of a projected kind. Every error
+// is deterministic: the same bytes can never pass.
+func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
+	var d analyticsData
+	if err := evt.DataAs(&d); err != nil {
+		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), err)
+	}
+	if want := d.subject(kind); evt.Subject() == "" || evt.Subject() != want {
+		return report.Event{}, fmt.Errorf("%s %s: the aggregate id %q does not match the subject %q", kind, evt.ID(), want, evt.Subject())
+	}
+	e := report.Event{
+		Kind: kind, EventID: evt.ID(), At: evt.Time().UTC(), AsrsID: d.AsrsID, OccurredAt: d.instant(kind).UTC(),
+		JobID: d.StorageJobID, ContainerID: d.ContainerID, PortID: d.PortID,
+		ScanResult: d.ScanResult, JobKind: d.JobKind, Reason: d.Reason, PLCReason: d.PLCReason,
+		UnitID: d.UnitID, Aisle: d.Aisle, State: d.State, PreviousState: d.PreviousState,
+		UnitsTotal: d.UnitsTotal, UnitsAvailable: d.UnitsAvailable, OpenJobs: d.OpenJobs,
+	}
+	if err := e.Validate(); err != nil {
+		return report.Event{}, err
+	}
+	return e, nil
+}
+
+// subject is the aggregate id the fact's CloudEvents subject must carry: the
+// storage job id, "<asrs_id>/<unit_id>" for a unit, the AS/RS id for capacity.
+func (d analyticsData) subject(kind report.Kind) string {
+	switch kind {
+	case report.KindUnitState:
+		return d.AsrsID + "/" + d.UnitID
+	case report.KindCapacity:
+		return d.AsrsID
+	default:
+		return d.StorageJobID
+	}
+}
+
+// instant is the business instant of a fact: stored_at, presented_at,
+// failed_at, changed_at or measured_at.
+func (d analyticsData) instant(kind report.Kind) time.Time {
+	switch kind {
+	case report.KindContainerStored:
+		return d.StoredAt
+	case report.KindContainerPresented:
+		return d.PresentedAt
+	case report.KindJobFailed:
+		return d.FailedAt
+	case report.KindUnitState:
+		return d.ChangedAt
+	default:
+		return d.MeasuredAt
+	}
+}
