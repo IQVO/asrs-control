@@ -18,7 +18,7 @@ GREMLINS_VERSION   := v0.6.0
 GOVULNCHECK        ?= govulncheck
 
 COVERAGE_OUT       := coverage.out
-COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...
+COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...,./internal/analytics/...
 COVERAGE_THRESHOLD := 90
 
 # The fast mutation gate — kept in sync with the `mutation-fast` CI job. It loops
@@ -28,6 +28,10 @@ COVERAGE_THRESHOLD := 90
 # it exists. Thresholds/workers/timeout live in .gremlins.yaml so both use identical
 # settings.
 MUTATION_FAST_PKG  := ./internal/domain/*/
+# The pure analytics read-model region (ADR 0006): FEM 9.222 availability, MTTR/MTBF, throughput, the bounded
+# failure-reason breakdown, range rules and the freshness lag. gremlins takes one path per run, so the loops
+# below run it after the domain packages.
+MUTATION_ANALYTICS_PKG := ./internal/analytics/report/
 # The exhaustive scheduled run — kept in sync with the `mutation` CI job.
 MUTATION_FULL_PKG  := ./internal/domain
 
@@ -123,7 +127,7 @@ mutation:
 		echo "  go install github.com/go-gremlins/gremlins/cmd/gremlins@$(GREMLINS_VERSION)"; \
 		exit 1; \
 	fi
-	@for pkg in $(MUTATION_FAST_PKG); do \
+	@for pkg in $(MUTATION_FAST_PKG) $(MUTATION_ANALYTICS_PKG); do \
 		echo "== gremlins unleash $${pkg%/}"; \
 		$(GREMLINS) unleash "$${pkg%/}" || exit 1; \
 	done

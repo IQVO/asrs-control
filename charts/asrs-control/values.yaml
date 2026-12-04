@@ -186,6 +186,57 @@ agents:
   colocate: false
   strategy: {}   # {} = k8s default (RollingUpdate); {type: Recreate} only when no surge slot is free
 
+# The analytics read side (ADR 0006), OFF by default: cmd/asrs-projector projects this context's own analytics
+# twin (warehouse.asrs-control.analytics) into a SEPARATE analytical Postgres and cmd/asrs-reports serves the
+# read-only GET /reports/asrs-performance and /reports/freshness over it. Both binaries are in the same image.
+# Unauthenticated like every other surface (fleet decision); access control is the cluster boundary.
+analytics:
+  enabled: false
+  # false (default): two Deployments, <release>-projector and <release>-reports (the fleet's shape).
+  # true: ONE <release>-analytics Deployment with both containers: one pod, not two (warehouse-infra ADR 0012
+  # pattern, capacity step 3). Needs both replicaCounts at 1. warehouse-infra turns it on per controller.
+  colocate: false
+  strategy: {}   # {} = k8s default (RollingUpdate); only used while colocated
+  # LOG_LEVEL of both analytics binaries.
+  logLevel: "info"
+  database:
+    # The projector's read-write analytical DSN (DIRECT Postgres, not PgBouncer: it also runs the migrations).
+    # No password in committed values.
+    projectorUrl: ""
+    # The reports reader's DSN: a read-only role where possible; falls back to projectorUrl when empty (local/dev).
+    reportsUrl: ""
+    # Name of an existing Secret holding ANALYTICS_DATABASE_URL (projector) and ANALYTICS_READER_DATABASE_URL
+    # (reports). Takes precedence over the URLs.
+    existingSecret: ""
+  projector:
+    replicaCount: 1
+    adminAddr: ":8091"                  # ADMIN_ADDR (/healthz, /readyz)
+    adminPort: 8091
+    # ANALYTICS_CONSUMER_GROUP: the projector's FIXED consumer group on warehouse.asrs-control.analytics.
+    consumerGroup: "asrs-control-analytics"
+    resources:
+      limits: {cpu: 500m, memory: 256Mi}
+      requests: {cpu: 50m, memory: 64Mi}
+  reports:
+    replicaCount: 1
+    httpAddr: ":8092"                   # HTTP_ADDR
+    service:
+      type: ClusterIP
+      port: 80
+      targetPort: 8092
+    # Kong exposure: /api/asrs-control/reports -> Service :80, prefix rewritten to /reports. Needs the Gateway
+    # parentRef from warehouse-infra.
+    route:
+      enabled: false
+      path: "/api/asrs-control/reports"
+      parentRefs:
+        - name: ""
+          namespace: ""
+          sectionName: "http"
+    resources:
+      limits: {cpu: 500m, memory: 256Mi}
+      requests: {cpu: 50m, memory: 64Mi}
+
 livenessProbe:
   httpGet: {path: /healthz, port: http}
   initialDelaySeconds: 5

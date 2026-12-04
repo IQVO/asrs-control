@@ -209,10 +209,10 @@ jobs:
           go-version-file: go.mod
       - name: Install gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-      - name: Mutation testing (every domain package)
+      - name: Mutation testing (every domain package and the analytics read model)
         run: |
           ulimit -v 4000000
-          for pkg in ./internal/domain/*/; do
+          for pkg in ./internal/domain/*/ ./internal/analytics/report/; do
             echo "== gremlins unleash ${pkg%/}"
             gremlins unleash "${pkg%/}" || exit 1
           done
@@ -388,6 +388,7 @@ jobs:
           set -euo pipefail
           helm lint charts/asrs-control -f charts/asrs-control/ci/default-values.yaml
           helm lint charts/asrs-control -f charts/asrs-control/ci/all-components-values.yaml
+          helm lint charts/asrs-control -f charts/asrs-control/ci/analytics-values.yaml
 
   # ============================================================
   # CLASSIFICATION: PACKAGING (Helm chart tests)

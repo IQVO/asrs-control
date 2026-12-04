@@ -1,0 +1,46 @@
+{{- if and (include "asrs-control.analyticsEnabled" .) .Values.analytics.reports.route.enabled -}}
+{{- /*
+Analytics reports exposure through Kong (fleet decision 2026-10-13: Kong config lives in the application charts).
+Host contract: /api/asrs-control/reports -> Service <release>-reports:80, prefix rewritten to /reports (the binary
+registers GET /reports/<name>). NO auth plugin (fleet-wide revert 2026-09-11).
+*/ -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "asrs-control.reportsFullname" . }}
+  labels:
+    {{- include "asrs-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics-reports
+  annotations:
+    # Kong's traditional router compiles this PathPrefix and the API route's /api/<context> prefix into regex
+    # paths of equal priority and picks between them in no fixed order; the reports prefix must outrank the API one.
+    konghq.com/regex-priority: "10"
+    {{- with include "asrs-control.kongPluginNames" . }}
+    konghq.com/plugins: {{ . | quote }}
+    {{- end }}
+spec:
+  parentRefs:
+    {{- range .Values.analytics.reports.route.parentRefs }}
+    - name: {{ required "every Gateway parentRef needs a name (warehouse-infra sets it)" .name }}
+      {{- if .namespace }}
+      namespace: {{ .namespace }}
+      {{- end }}
+      {{- if .sectionName }}
+      sectionName: {{ .sectionName }}
+      {{- end }}
+    {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .Values.analytics.reports.route.path }}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /reports
+      backendRefs:
+        - name: {{ include "asrs-control.reportsFullname" . }}
+          port: {{ .Values.analytics.reports.service.port }}
+{{- end }}
