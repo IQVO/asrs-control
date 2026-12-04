@@ -23,6 +23,10 @@ info:
     `unknown-container`, `container-busy`, `container-already-stored`, `storage-full`, `aisle-unavailable`,
     `port-unreachable`, `port-not-presenting`, `job-not-cancellable`, `job-ended`.
 
+    **Reports** (tag `reports`, ADR 0006) are the one exception to camelCase and to omitted-when-absent: read-only
+    analytics served by `cmd/asrs-reports` on its own port (per-path server) from the separate analytical database,
+    snake_case, with explicit nulls where a figure has no defined value.
+
     **Errors** are RFC 9457 `application/problem+json` with a stable `code`. No authentication (fleet rule).
 
 servers:
@@ -35,6 +39,12 @@ tags:
     description: AS/RS state and port handoffs.
   - name: health
     description: Probes.
+  - name: reports
+    description: >-
+      Read-only analytics reports (ADR 0006), served by cmd/asrs-reports from the
+      separate analytical database the projector feeds from this context's own
+      analytics twin. Days are UTC calendar days; from and to are inclusive dates.
+      Ids, codes, counts and instants only: no free text.
 
 paths:
   /healthz:
@@ -145,6 +155,63 @@ paths:
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
 
+  /reports/asrs-performance:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [reports]
+      operationId: getAsrsPerformanceReport
+      x-pagination-exempt: report
+      summary: AS/RS KPIs per UTC day
+      description: >-
+        Per AS/RS and UTC day, from this context's own facts only (definitions: the WCS KPI page,
+        docs/docs/operations/wcs-kpi-definitions.md). Throughput: containers_stored (ContainerStored, by stored_at) and
+        containers_presented (ContainerPresentedAtPort, by presented_at), per port, and
+        throughput_per_hour = (stored + presented) / observed hours of the day. Failures: jobs_failed
+        (StorageJobFailed) with failures_by_reason (at most 5 reasons, most frequent first, ties by reason) and
+        failures_other, so the total is exact. Availability, FEM 9.222: units n (identical aisles, k = 1/n);
+        observed_seconds tE (the day up to now; unattended time is not published, so none is subtracted);
+        operating_seconds tBtr (seconds with open_jobs > 0); downtime_seconds (sum of the HELD intervals over the
+        units, element-seconds); faults (HELD intervals that closed that day; an automatic retry that never
+        enters HELD is not a fault, FEM 4.6.3); eta_e = (tE - sum k*tA) / tE; eta_btr, the same over operating
+        time with the downtime inside it; mttr_seconds (mean whole fault); mtbf_seconds = (n*tE - sum tA) /
+        faults; availability = MTBF / (MTBF + MTTR). Documented nulls (listed in not_yet): port_utilisation needs
+        storagejob.PortReleased, and downtime_sub_periods (tA1..tA4) need the WF-2 alarm lifecycle. A ratio with
+        no denominator is null, never zero. Days with no fact and no fault are omitted. The response carries the
+        projection's freshness (the same as GET /reports/freshness).
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportAsrsId'
+      responses:
+        '200':
+          description: The report for the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsrsPerformanceReport'
+        '400': {$ref: '#/components/responses/InvalidReport'}
+        '500': {$ref: '#/components/responses/Problem'}
+  /reports/freshness:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [reports]
+      operationId: getReportFreshness
+      x-pagination-exempt: report
+      summary: How far the analytics projection is behind
+      description: >-
+        as_of is the CloudEvents time of the newest event the projector applied; lag_seconds is now minus as_of,
+        never negative. Both are null until the first event. One endpoint for every report: they all read the same
+        projection.
+      responses:
+        '200':
+          description: The projection's freshness.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportFreshness'
+        '500': {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     AsrsId: {name: asrsId, in: path, required: true, description: The AS/RS id of the layout file., schema: {$ref: '#/components/schemas/Id'}}
@@ -156,6 +223,24 @@ components:
       required: true
       description: Caller-minted key, 1 to 128 characters (fleet guideline R3-R5); a missing or longer one is `400 idempotency-key-required`.
       schema: {type: string, minLength: 1, maxLength: 128}
+    ReportFrom:
+      name: from
+      in: query
+      required: false
+      description: First UTC day (YYYY-MM-DD, inclusive). Default 30 days before `to`. At most 366 days from `from` to `to`.
+      schema: {type: string, format: date}
+    ReportTo:
+      name: to
+      in: query
+      required: false
+      description: Last UTC day (YYYY-MM-DD, inclusive). Default today (UTC).
+      schema: {type: string, format: date}
+    ReportAsrsId:
+      name: asrs_id
+      in: query
+      required: false
+      description: Only this AS/RS. Default every AS/RS.
+      schema: {$ref: '#/components/schemas/Id'}
   headers:
     IdempotencyReplayed:
       description: '`true` on an answer replayed from the idempotency store; absent on a first execution.'
@@ -163,6 +248,9 @@ components:
   responses:
     Problem:
       description: An RFC 9457 problem.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    InvalidReport:
+      description: 'A bad range (`invalid-report-range`, i.e. not a date, from after to, or more than 366 days) or a bad `asrs_id` (`invalid-parameter`).'
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     NotReady:
       description: Draining, or a dependency is not reachable (`dependency-unavailable`).
@@ -256,3 +344,87 @@ components:
             positions_total: {type: integer}
             positions_free: {type: integer}
             open_jobs: {type: integer}
+    ReportFreshness:
+      type: object
+      required: [as_of, lag_seconds]
+      properties:
+        as_of: {type: [string, 'null'], format: date-time, description: CloudEvents time of the newest event applied. Null before the first.}
+        lag_seconds: {type: [number, 'null'], minimum: 0, description: Now minus as_of. Null before the first event.}
+    AsrsPerformanceReport:
+      type: object
+      required: [from, to, asrs_id, rows, not_yet, freshness]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        asrs_id: {type: [string, 'null'], description: The filter echoed; null for every AS/RS.}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/AsrsPerformanceRow'}
+        not_yet:
+          type: array
+          description: The KPIs this report names but cannot compute from the facts published today, and what each needs.
+          items: {$ref: '#/components/schemas/NotYetKpi'}
+        freshness: {$ref: '#/components/schemas/ReportFreshness'}
+    NotYetKpi:
+      type: object
+      required: [kpi, needs]
+      properties:
+        kpi: {type: string, examples: [port_utilisation]}
+        needs: {type: string}
+    AsrsPerformanceRow:
+      type: object
+      required: [asrs_id, day, containers_stored, containers_presented, throughput_per_hour, ports, jobs_failed, failures_by_reason, failures_other, availability, port_utilisation]
+      properties:
+        asrs_id: {type: string}
+        day: {type: string, format: date}
+        containers_stored: {type: integer, minimum: 0}
+        containers_presented: {type: integer, minimum: 0}
+        throughput_per_hour: {type: [number, 'null'], minimum: 0}
+        ports:
+          type: array
+          items: {$ref: '#/components/schemas/PortThroughput'}
+        jobs_failed: {type: integer, minimum: 0}
+        failures_by_reason:
+          type: array
+          maxItems: 5
+          items: {$ref: '#/components/schemas/FailureReasonCount'}
+        failures_other: {type: integer, minimum: 0}
+        availability: {$ref: '#/components/schemas/Availability'}
+        port_utilisation: {type: [number, 'null'], description: Always null today; needs storagejob.PortReleased.}
+    PortThroughput:
+      type: object
+      required: [port_id, containers_stored, containers_presented]
+      properties:
+        port_id: {type: string}
+        containers_stored: {type: integer, minimum: 0}
+        containers_presented: {type: integer, minimum: 0}
+    FailureReasonCount:
+      type: object
+      required: [reason, count]
+      properties:
+        reason: {type: string, description: A StorageJobFailed reason, or UNRECOGNISED.}
+        count: {type: integer, minimum: 1}
+    Availability:
+      type: object
+      required: [units, observed_seconds, operating_seconds, downtime_seconds, faults, eta_e, eta_btr, mttr_seconds, mtbf_seconds, availability, downtime_sub_periods]
+      properties:
+        units: {type: integer, minimum: 0, description: n, the identical aisles (units). 0 when none is known.}
+        observed_seconds: {type: number, minimum: 0, description: tE.}
+        operating_seconds: {type: number, minimum: 0, description: tBtr.}
+        downtime_seconds: {type: number, minimum: 0, description: Sum of tA over the units (element-seconds).}
+        faults: {type: integer, minimum: 0, description: HELD intervals that closed that day.}
+        eta_e: {type: [number, 'null'], description: '(tE - sum k*tA) / tE.'}
+        eta_btr: {type: [number, 'null'], description: The same over operating time.}
+        mttr_seconds: {type: [number, 'null']}
+        mtbf_seconds: {type: [number, 'null']}
+        availability: {type: [number, 'null'], description: MTBF / (MTBF + MTTR).}
+        downtime_sub_periods: {$ref: '#/components/schemas/DowntimeSubPeriods'}
+    DowntimeSubPeriods:
+      type: object
+      description: FEM 9.222 tA1..tA4. Null until the WF-2 alarm lifecycle publishes the instants that separate them.
+      required: [ta1_seconds, ta2_seconds, ta3_seconds, ta4_seconds]
+      properties:
+        ta1_seconds: {type: [number, 'null']}
+        ta2_seconds: {type: [number, 'null']}
+        ta3_seconds: {type: [number, 'null']}
+        ta4_seconds: {type: [number, 'null']}
