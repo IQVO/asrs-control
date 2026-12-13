@@ -62,7 +62,7 @@ func consider(m *storagemap.Map, j *storagejob.Job, held map[string]bool) (Decis
 		return Decision{}, false
 	}
 	pos, ok := m.Position(j.ContainerID())
-	if !ok {
+	if !ok || m.Unreachable(pos) { // a blocked position is never dispatched again (ADR 0007)
 		return Decision{Action: Fail, Job: j, Reason: storagejob.ReasonStorageMapMismatch}, true
 	}
 	if _, blocked := m.Blocker(pos); blocked {

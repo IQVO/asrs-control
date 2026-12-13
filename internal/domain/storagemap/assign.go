@@ -8,12 +8,12 @@ import (
 
 // assignable applies invariant 2 and the depth rules D1 and D2 (ADR 0002).
 func (m *Map) assignable(p layout.Position) bool {
-	if m.slots[p] != "" || m.reserved[p] != "" {
+	if m.slots[p] != "" || m.reserved[p] != "" || m.blocked[p] != "" {
 		return false
 	}
-	if p.Depth == 2 { // D1: the front must stay clear until the back is filled
+	if p.Depth == 2 { // D1: the front must stay clear until the back is filled (and not blocked)
 		f := p.Front()
-		return m.slots[f] == "" && m.reserved[f] == ""
+		return m.slots[f] == "" && m.reserved[f] == "" && m.blocked[f] == ""
 	}
 	if !m.l.DoubleDeep {
 		return true

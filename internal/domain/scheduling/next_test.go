@@ -164,3 +164,25 @@ func TestAHeldUnitDispatchesAgainOnceReportedIdle(t *testing.T) {
 	u.Report(equipment.Idle, t0.Add(time.Second), t0)
 	expect(t, scheduling.Next(m, u, open), scheduling.Dispatch, "j1")
 }
+
+func TestARetrieveFromABlockedPositionFailsWithAMismatch(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	p := put(t, m, "C1")
+	m.Block(p, "CONTAINER_NOT_AT_POSITION")
+	d := scheduling.Next(m, idle(), []*storagejob.Job{job("r", storagejob.Retrieve, storagejob.Queued, "C1", "OUT1", 1)})
+	expect(t, d, scheduling.Fail, "r")
+	if d.Reason != storagejob.ReasonStorageMapMismatch {
+		t.Fatalf("reason = %s, want STORAGE_MAP_MISMATCH", d.Reason)
+	}
+}
+
+func TestARetrieveBehindABlockedFrontFailsWithAMismatch(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	p := put(t, m, "C1")
+	if p.Depth != 2 {
+		t.Fatalf("a SLOW store lands at the back, got %s", p)
+	}
+	m.Block(p.Front(), "POSITION_OCCUPIED")
+	d := scheduling.Next(m, idle(), []*storagejob.Job{job("r", storagejob.Retrieve, storagejob.Queued, "C1", "OUT1", 1)})
+	expect(t, d, scheduling.Fail, "r")
+}
