@@ -2,6 +2,7 @@ package storagemap_test
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -183,5 +184,35 @@ func TestBlockingAnEmptyFrontAlsoTakesItsEmptyBackOutOfTheFreeCount(t *testing.T
 	occupiedBack.Block(p.Front(), blk("b2", "POSITION_BLOCKED"))
 	if got, want := occupiedBack.Free(), tiny().PositionsPerAisle()-2; got != want {
 		t.Fatalf("Free = %d, want %d (an occupied back is counted once)", got, want)
+	}
+}
+
+func TestAssignNeverReturnsTheBackBehindABlockedEmptyFront(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	m.Block(at(1, 1, 1), blk("b1", "POSITION_BLOCKED"))
+	for i := 0; i < 3; i++ {
+		p, err := m.Assign(storagemap.Slow, nil)
+		if err != nil {
+			break
+		}
+		if p == at(1, 1, 2) {
+			t.Fatalf("Assign #%d returned the back %s behind the blocked front", i, p)
+		}
+		if _, err := m.ReserveStore("s"+strconv.Itoa(i), "C"+strconv.Itoa(i), storagemap.Slow); err != nil {
+			break
+		}
+	}
+}
+
+func TestADuplicateBlockIDAtAnotherPositionIsRefused(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	if !m.Block(at(1, 1, 2), blk("x", "POSITION_OCCUPIED")) {
+		t.Fatal("the first block is taken")
+	}
+	if m.Block(at(1, 2, 2), blk("x", "POSITION_OCCUPIED")) {
+		t.Fatal("a second position under the same block id must be refused")
+	}
+	if bs := m.Blocks(); len(bs) != 1 || m.Blocked(at(1, 2, 2)) {
+		t.Fatalf("Blocks = %+v, want the one entry", bs)
 	}
 }
