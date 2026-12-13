@@ -17,7 +17,9 @@
 
 - **StorageMap** (`internal/domain/storagemap`, one per aisle): one container per position and one position per
   container (inv. 1); a reserved position is never assigned (inv. 2); depth rules D1/D2; reshuffles change only the
-  map (inv. 6); which container waits on each output port.
+  map (inv. 6); which container waits on each output port; its **PositionBlocks** (ADR 0007): a position a storage
+  map mismatch took out of use, named by an opaque block id and the storage job that found it, never assigned and
+  not free until released; a retrieve from it (or behind a blocked front) fails STORAGE_MAP_MISMATCH.
 - **StorageJob** (`internal/domain/storagejob`): QUEUED → DISPATCHED → ACKNOWLEDGED → DONE, a retrieve via
   AWAITING_ARRIVAL; any open job → FAILED; CANCEL_REQUESTED → CANCELLED. Exactly one outcome (inv. 5).
 - **EquipmentUnit** (`internal/domain/equipment`): at most one job in the PLC per unit (inv. 3); PackML state.
@@ -30,10 +32,12 @@
   NO_READ or MISMATCH). `StorageJobFailed` — any external job's failure or cancellation, with a reason.
 - `EquipmentStateChanged` — a UNIT_STATE that changes a unit's state. `AsrsCapacityChanged` — units available,
   free positions or open jobs of an AS/RS changed.
+- `ContainerDisplacedAtPort` — a retrieve presented over an unconfirmed container (the PLC stays the truth).
+  `StoragePositionBlocked` / `StoragePositionUnblocked` — a PositionBlock raised / released, by block id only.
 
 ## Key use cases (internal/application/usecases, one `Service`)
 
 - `RequestStore`, `RequestRetrieve`, `Cancel`, `ConfirmPickup` — REST commands; each runs in one aisle unit of
   work and ends with the scheduler.
 - `HandleUp`, `HandleAck`, `HandleExpired` — the MQTT link's telegrams; `Recover` — boot recovery.
-- `Job`, `Asrs` — queries.
+- `ReleasePositionBlock` — REST command (Idempotency-Key); `Job`, `Asrs`, `PositionBlocks` — queries.
