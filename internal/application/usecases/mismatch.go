@@ -17,12 +17,7 @@ const plcReasonJobDone = "JOB_DONE_NOT_APPLICABLE"
 // is raised as StoragePositionBlocked in the aisle's unit of work, whose AsrsCapacityChanged
 // carries the changed free count. No position leaves the context (AS-R1).
 func (a *aisle) blockMismatch(ctx context.Context, j *storagejob.Job, plcReason string) {
-	var p layout.Position
-	if j.Kind() == storagejob.Store {
-		p = j.To()
-	} else {
-		p = j.From()
-	}
+	p := offendingPosition(a.m, j.Kind(), plcReason, j.From(), j.To())
 	b := storagemap.Block{ID: a.s.d.IDs.NewID(), StorageJobID: j.ID(), Reason: plcReason, BlockedAt: a.now}
 	if !a.m.Block(p, b) {
 		return

@@ -20,11 +20,21 @@ rack position in REST or in events.
 ## Decision
 
 1. **A PositionBlock entity.** A JOB_FAILED whose PLC reason maps to `STORAGE_MAP_MISMATCH` (`POSITION_OCCUPIED`,
-   `CONTAINER_NOT_AT_POSITION`, `POSITION_BLOCKED`), or a JOB_DONE the map cannot apply, blocks the job's offending
-   position in the same aisle write: a store's target, a retrieve's or a reshuffle's source. The block is an entity of
-   the StorageMap aggregate: `{id (opaque, minted by the IDs port), storage_job_id, reason, blocked_at}` mapped to the
-   internal position (`JOB_DONE_NOT_APPLICABLE` when the map refused a JOB_DONE). It is addressed **only by its id and
-   the storage job that found it**. No coordinate ever leaves the context (ruling AS-R1).
+   `CONTAINER_NOT_AT_POSITION`, `POSITION_BLOCKED`), or a JOB_DONE the map cannot apply, blocks the position the
+   mismatch is about, chosen from the job kind and the PLC reason. This follows the PLC's precheck order: a target
+   that holds a container is `POSITION_OCCUPIED`, a source without the container is `CONTAINER_NOT_AT_POSITION`, and
+   a back position whose front is occupied is `POSITION_BLOCKED`:
+
+   | Job | `POSITION_OCCUPIED` | `CONTAINER_NOT_AT_POSITION` | `POSITION_BLOCKED` | JOB_DONE not applicable |
+   | --- | --- | --- | --- | --- |
+   | store | target | n/a | the target's front | target |
+   | retrieve | n/a | source | the source's front | source |
+   | reshuffle (MOVE) | target | source | the front of the source or target the map has empty (else the target) | source |
+
+   The block is an entity of the StorageMap aggregate: `{id (opaque, minted by the IDs port), storage_job_id, reason,
+   blocked_at}` mapped to the internal position (`JOB_DONE_NOT_APPLICABLE` when the map refused a JOB_DONE). It is
+   addressed **only by its id and the storage job that found it**; no coordinate ever leaves the context
+   (invariant 6).
 2. **Storage: the map snapshot, not a table.** The blocks are persisted in the aisle's JSONB snapshot (`blocked`:
    position + id + job + reason + time). The block and the position it takes out of use must change together under
    the aisle's row lock, which every assignment already takes. A separate `position_blocks` table would be a second
