@@ -14,7 +14,7 @@ import (
 // thing: a back position with no container in front of it.)
 var ErrBlockNotFound = errors.New("storagemap: no such position block")
 
-// Block is a PositionBlock (ADR 0007, ruling AS-R1): a rack position taken out of use after the
+// Block is a PositionBlock (ADR 0007): a rack position taken out of use after the
 // PLC and the map disagreed about it. It is addressed by its own opaque ID and the storage job
 // that found the mismatch; its position never leaves the context (invariant 6).
 type Block struct {

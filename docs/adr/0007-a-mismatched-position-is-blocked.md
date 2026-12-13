@@ -4,7 +4,7 @@ Status: Proposed (2026-12-13). Supersedes the last "Known limits" bullet of ADR 
 POSITION_OCCUPIED / CONTAINER_NOT_AT_POSITION means the map disagrees with the rack; the position is not
 quarantined). Adds three published event types (`storagejob.ContainerDisplacedAtPort`,
 `positionblock.StoragePositionBlocked`, `positionblock.StoragePositionUnblocked`), two REST routes, one read-only
-MCP tool and one metric. Invariant 6 is unchanged (controller ruling AS-R1). No telegram or migration changes.
+MCP tool and one metric. Invariant 6 is unchanged. No telegram or migration changes.
 
 ## Context
 
@@ -58,14 +58,14 @@ rack position in REST or in events.
    `x-pagination-exempt: view`: bounded by the layout's positions). `POST
    /asrs/{asrsId}/position-blocks/{blockId}/releases` (`Idempotency-Key`, optional body `{released_by}`) releases one;
    an unknown or already released block is `404 position-block-not-found` (FINAL). The read-only MCP tool
-   `list_position_blocks` has the same fields. There is no MCP or A2A write (D3, ADR 0005). An operator finds the
+   `list_position_blocks` has the same fields. There is no MCP or A2A write (ADR 0005). An operator finds the
    physical slot on the equipment HMI by the storage job id.
 6. **The PLC stays the physical truth at a port.** `CompleteRetrieve` still replaces the unconfirmed container on the
    port. The use case raises `ContainerDisplacedAtPort {asrs_id, port_id, displaced_container_id, by_job_id,
    by_container_id, displaced_at}` (subject and key = `by_job_id`) and, after commit, counts
    `asrs_control.port.displaced` by `asrs_id` and `port_id`.
 
-## Rejected (AS-R1)
+## Rejected
 
 - Amending invariant 6 to publish blocked coordinates: it leaks the rack layout to every consumer.
 - Unblocking by hand in the database: an operator would need database access.

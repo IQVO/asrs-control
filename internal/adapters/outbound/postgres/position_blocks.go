@@ -8,7 +8,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
 
-// blockJSON is one PositionBlock inside the storage map snapshot (ADR 0007, AS-R1). It lives in
+// blockJSON is one PositionBlock inside the storage map snapshot (ADR 0007). It lives in
 // the aisle's map row, not a table of its own: the block and the position it takes out of use
 // change together under the same row lock, so no second source of truth can drift. A row written
 // before blocks existed decodes to none.

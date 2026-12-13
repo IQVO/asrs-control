@@ -18,7 +18,7 @@ Routes (apis/openapi.yaml), each to one `usecases.Service` method:
 - `POST /asrs/{asrsId}/ports/{portId}/pickups` -> `ConfirmPickup`; 200
 - `GET /asrs/{asrsId}/position-blocks` -> `PositionBlocks` (block id, storage job id, reason, blocked at; no position)
 - `POST /asrs/{asrsId}/position-blocks/{blockId}/releases` -> `ReleasePositionBlock`; 200, optional body
-  `{released_by}`; 404 position-block-not-found is FINAL (ADR 0007, AS-R1)
+  `{released_by}`; 404 position-block-not-found is FINAL (invariant 6, ADR 0007)
 
 ## Conventions
 

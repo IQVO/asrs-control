@@ -117,7 +117,7 @@ type containerDisplaced struct {
 }
 
 // positionBlocked and positionUnblocked carry a PositionBlock by its opaque id, never its rack
-// position (ADR 0007, AS-R1, invariant 6).
+// position (invariant 6, ADR 0007).
 type positionBlocked struct {
 	BlockID      string    `json:"block_id"`
 	AsrsID       string    `json:"asrs_id"`

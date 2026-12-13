@@ -35,8 +35,8 @@ decision 5).
 | `com.warehouse.wes.asrs-control.equipmentunit.EquipmentStateChanged` | `<asrsId>/<unitId>` | material-flow-control |
 | `com.warehouse.wes.asrs-control.asrs.AsrsCapacityChanged` | AS/RS id | material-flow-control (capacity loop) |
 | `com.warehouse.wes.asrs-control.storagejob.ContainerDisplacedAtPort` | storage job id (`by_job_id`) | none yet (ADR 0007) |
-| `com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked` | block id | none yet (ADR 0007, AS-R1) |
-| `com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked` | block id | none yet (ADR 0007, AS-R1) |
+| `com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked` | block id | none yet (ADR 0007) |
+| `com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked` | block id | none yet (ADR 0007) |
 
 `StorageJobFailed.reason` is one of `CANCELLED`, `EQUIPMENT_FAULT`, `EQUIPMENT_UNREACHABLE`, `COMMAND_REFUSED`,
 `CONTAINER_NOT_AT_PORT`, `STORAGE_MAP_MISMATCH`, `PORT_OCCUPIED`, `RESHUFFLE_FAILED`, `NO_RESHUFFLE_POSITION`;

@@ -15,7 +15,7 @@ const plcReasonJobDone = "JOB_DONE_NOT_APPLICABLE"
 // blockMismatch takes the position a storage map mismatch is about out of use (ADR 0007): a
 // store's target, a retrieve's or a reshuffle's source. The PositionBlock gets an opaque id and
 // is raised as StoragePositionBlocked in the aisle's unit of work, whose AsrsCapacityChanged
-// carries the changed free count. No position leaves the context (AS-R1).
+// carries the changed free count. No position leaves the context (invariant 6).
 func (a *aisle) blockMismatch(ctx context.Context, j *storagejob.Job, plcReason string) {
 	p := offendingPosition(a.m, j.Kind(), plcReason, j.From(), j.To())
 	b := storagemap.Block{ID: a.s.d.IDs.NewID(), StorageJobID: j.ID(), Reason: plcReason, BlockedAt: a.now}

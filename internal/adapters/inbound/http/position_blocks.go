@@ -7,7 +7,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
 
-// positionBlockResponse is a PositionBlock on the wire (ADR 0007, AS-R1): its opaque id and the
+// positionBlockResponse is a PositionBlock on the wire (invariant 6, ADR 0007): its opaque id and the
 // storage job that found the mismatch. No rack position (invariant 6).
 type positionBlockResponse struct {
 	BlockID      string    `json:"block_id"`

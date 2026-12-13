@@ -2,8 +2,8 @@ package storagemap
 
 import "time"
 
-// StoragePositionBlocked: a storage map mismatch took a rack position out of use (ADR 0007,
-// ruling AS-R1). It carries the opaque block id and the storage job that found the mismatch,
+// StoragePositionBlocked: a storage map mismatch took a rack position out of use (ADR 0007).
+// It carries the opaque block id and the storage job that found the mismatch,
 // never the position (invariant 6).
 type StoragePositionBlocked struct {
 	AsrsID, BlockID, StorageJobID, Reason string
