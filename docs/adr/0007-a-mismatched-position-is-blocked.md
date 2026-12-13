@@ -4,7 +4,8 @@ Status: Proposed (2026-12-13). Supersedes the last "Known limits" bullet of ADR 
 POSITION_OCCUPIED / CONTAINER_NOT_AT_POSITION means the map disagrees with the rack; the position is not
 quarantined). Adds three published event types (`storagejob.ContainerDisplacedAtPort`,
 `positionblock.StoragePositionBlocked`, `positionblock.StoragePositionUnblocked`), two REST routes, one read-only
-MCP tool and one metric. Invariant 6 is unchanged. No telegram or migration changes.
+MCP tool and two metrics. Invariant 6 is unchanged. No telegram change; one analytical migration (0002
+position_block_facts).
 
 ## Context
 
@@ -79,5 +80,10 @@ rack position in REST or in events.
 - To find the physical slot, the operator has one extra lookup: the storage job id on the equipment HMI.
 - The operator sees a displaced container as an event and a metric instead of a log line.
 - A retrieve that fails `STORAGE_MAP_MISMATCH` because its container sits on a blocked position makes
-  material-flow-control open a container-track clarification for that order (no re-plan). A retrieve behind a blocked
-  front only waits.
+  material-flow-control open a container-track clarification for that order (no re-plan).
+- A retrieve behind a blocked front does not time out: its output port stalls in order (invariant 4, ADR 0002
+  decision 5) until the block is released or the waiting retrieve is cancelled (`POST
+  /asrs/{asrsId}/storage-jobs/{storageJobId}/cancellation` ends a QUEUED retrieve at once and frees the port). The stall
+  is visible: the gauge `asrs_control.port.waiting_on_block{asrs_id,port_id}` is 1 while it lasts (set from every
+  scheduling pass, so it cannot drift) and the first pass logs one WARN with the AS/RS, the port and the block id. The
+  runbook ("An output port stalls behind a position block") gives both ways out.

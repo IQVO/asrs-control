@@ -67,6 +67,20 @@ SELECT id, event_type, attempts, last_error FROM outbox_events WHERE published_a
 
 A row that reached `OUTBOX_MAX_ATTEMPTS` is no longer retried; fix the cause, then reset its `attempts`.
 
+### An output port stalls behind a position block (`asrs_control.port.waiting_on_block` = 1)
+
+A retrieve whose container sits behind a blocked front waits QUEUED, and every later retrieve to the same output port
+waits behind it in order (invariant 4); nothing times out. The WARN `output port waiting on a position block` names the
+`asrs`, `port` and `block`. Either:
+
+1. find the slot on the equipment HMI by the block's `storage_job_id` (`GET /asrs/{asrsId}/position-blocks`), make the
+   rack match the map, then `POST /asrs/{asrsId}/position-blocks/{blockId}/releases` (with an `Idempotency-Key`): the
+   waiting retrieve is dispatched in the same unit of work; or
+2. cancel the waiting retrieve (`POST /asrs/{asrsId}/storage-jobs/{storageJobId}/cancellation`): it ends `CANCELLED`
+   at once and the port serves the next retrieve.
+
+The gauge goes back to 0 on either.
+
 ### Restart
 
 Safe at any time: up telegrams are deduplicated through `processed_telegrams`, down commands are resent with their
