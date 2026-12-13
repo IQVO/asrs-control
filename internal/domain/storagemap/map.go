@@ -46,7 +46,7 @@ type Map struct {
 	retrieving map[string]string          // container -> retrieve job id
 	moving     map[string]string          // container -> reshuffle job id
 	presented  map[string]string          // output port -> container ("" = free)
-	blocked    map[layout.Position]string // position -> PLC reason it was blocked for
+	blocked    map[layout.Position]Block  // position -> the PositionBlock that took it out of use
 }
 
 // New is the empty map of one aisle.
@@ -54,7 +54,7 @@ func New(l layout.Layout, aisle int) *Map {
 	m := &Map{l: l, aisle: aisle,
 		slots: map[layout.Position]string{}, where: map[string]layout.Position{},
 		reserved: map[layout.Position]string{}, reservedBy: map[layout.Position]string{}, retrieving: map[string]string{},
-		moving: map[string]string{}, presented: map[string]string{}, blocked: map[layout.Position]string{}}
+		moving: map[string]string{}, presented: map[string]string{}, blocked: map[layout.Position]Block{}}
 	for _, p := range l.OutputPorts(aisle) {
 		m.presented[p.ID] = ""
 	}
@@ -71,8 +71,8 @@ type Snapshot struct {
 	Retrieving        map[string]string
 	Moving            map[string]string
 	Presented         map[string]string
-	// Blocked is every position a storage map mismatch took out of use, with the PLC reason.
-	Blocked map[layout.Position]string
+	// Blocked is every position a storage map mismatch took out of use, with its PositionBlock.
+	Blocked map[layout.Position]Block
 }
 
 // Snapshot copies the map's state.

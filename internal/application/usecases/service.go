@@ -27,6 +27,7 @@ var (
 	ErrAisleUnavailable       = errors.New("the aisle's shuttle-and-lift unit is held")
 	ErrPortNotPresenting      = errors.New("the output port does not hold that container")
 	ErrInvalidRequest         = errors.New("invalid request")
+	ErrBlockNotFound          = errors.New("no such position block in this AS/RS")
 	ErrJobNotFound            = ports.ErrJobNotFound
 )
 

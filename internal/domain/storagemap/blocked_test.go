@@ -3,17 +3,24 @@ package storagemap_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/IQVO/asrs-control/internal/domain/layout"
 	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
 
+var blockedAt = time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+
+func blk(id, reason string) storagemap.Block {
+	return storagemap.Block{ID: id, StorageJobID: "sj-" + id, Reason: reason, BlockedAt: blockedAt}
+}
+
 func TestABlockedPositionIsNotFreeAndNeverAssigned(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
-	if !m.Block(at(1, 1, 2), "POSITION_OCCUPIED") {
+	if !m.Block(at(1, 1, 2), blk("b1", "POSITION_OCCUPIED")) {
 		t.Fatal("Block must report a change the first time")
 	}
-	if m.Block(at(1, 1, 2), "POSITION_OCCUPIED") {
+	if m.Block(at(1, 1, 2), blk("b2", "POSITION_OCCUPIED")) {
 		t.Fatal("blocking a blocked position again changes nothing")
 	}
 	if !m.Blocked(at(1, 1, 2)) || m.Blocked(at(1, 2, 2)) {
@@ -41,7 +48,7 @@ func TestABlockedPositionIsNotFreeAndNeverAssigned(t *testing.T) {
 
 func TestABackPositionBehindABlockedFrontIsNotAssigned(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
-	m.Block(at(1, 1, 1), "POSITION_BLOCKED")
+	m.Block(at(1, 1, 1), blk("b1", "POSITION_BLOCKED"))
 	p, err := m.ReserveStore("s1", "A", storagemap.Slow)
 	if err != nil {
 		t.Fatal(err)
@@ -54,54 +61,80 @@ func TestABackPositionBehindABlockedFrontIsNotAssigned(t *testing.T) {
 func TestAnOccupiedBlockedPositionCountsOnce(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
 	p := stored(t, m, "s1", "A", storagemap.Fast)
-	m.Block(p, "CONTAINER_NOT_AT_POSITION")
+	m.Block(p, blk("b1", "CONTAINER_NOT_AT_POSITION"))
 	if got := m.Free(); got != 3 {
 		t.Fatalf("Free = %d, want 3 (the blocked position is already occupied)", got)
 	}
 }
 
-func TestUnblockFreesThePositionAndRefusesAnUnblockedOne(t *testing.T) {
+func TestReleaseByIDFreesThePositionAndRefusesAnUnknownBlock(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
-	m.Block(at(1, 2, 1), "POSITION_OCCUPIED")
-	if err := m.Unblock(at(1, 2, 1)); err != nil {
+	m.Block(at(1, 2, 1), blk("b1", "POSITION_OCCUPIED"))
+	got, err := m.Release("b1")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Blocked(at(1, 2, 1)) || m.Free() != 4 {
-		t.Fatal("an unblocked position is free again")
+	if got.ID != "b1" || got.StorageJobID != "sj-b1" || got.Reason != "POSITION_OCCUPIED" || !got.BlockedAt.Equal(blockedAt) {
+		t.Fatalf("Release returned %+v", got)
 	}
-	if err := m.Unblock(at(1, 2, 1)); !errors.Is(err, storagemap.ErrPositionNotBlocked) {
-		t.Fatalf("Unblock of a free position = %v, want ErrPositionNotBlocked", err)
+	if m.Blocked(at(1, 2, 1)) || m.Free() != 4 || len(m.Blocks()) != 0 {
+		t.Fatal("a released position is free again")
+	}
+	if _, err := m.Release("b1"); !errors.Is(err, storagemap.ErrBlockNotFound) {
+		t.Fatalf("Release of a released block = %v, want ErrBlockNotFound", err)
 	}
 }
 
-func TestBlockRefusesAPositionOutsideTheAisle(t *testing.T) {
+func TestBlocksListsEveryBlockOldestFirstWithoutItsPosition(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
-	if m.Block(layout.Position{Aisle: 2, Level: 1, Slot: 1, Depth: 1}, "X") || m.Block(layout.Position{}, "X") {
+	later := blk("b2", "POSITION_BLOCKED")
+	later.BlockedAt = blockedAt.Add(time.Minute)
+	m.Block(at(1, 2, 2), later)
+	m.Block(at(1, 1, 1), blk("b1", "POSITION_OCCUPIED"))
+	bs := m.Blocks()
+	if len(bs) != 2 || bs[0].ID != "b1" || bs[1].ID != "b2" {
+		t.Fatalf("Blocks = %+v, want b1 then b2", bs)
+	}
+	if !m.HasBlock("b2") || m.HasBlock("nope") {
+		t.Fatal("HasBlock reports the wrong blocks")
+	}
+}
+
+func TestBlockRefusesAPositionOutsideTheAisleOrAnIncompleteBlock(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	if m.Block(layout.Position{Aisle: 2, Level: 1, Slot: 1, Depth: 1}, blk("b1", "X")) || m.Block(layout.Position{}, blk("b2", "X")) {
 		t.Fatal("a position outside the aisle cannot be blocked")
 	}
+	if m.Block(at(1, 1, 1), storagemap.Block{ID: "b3", Reason: "X"}) || m.Block(at(1, 1, 1), blk("", "X")) || m.Block(at(1, 1, 1), blk("b4", "")) {
+		t.Fatal("a block needs an id, a job id and a reason")
+	}
 }
 
-func TestTheBlockedSetSurvivesASnapshot(t *testing.T) {
+func TestTheBlocksSurviveASnapshot(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
-	m.Block(at(1, 2, 2), "POSITION_OCCUPIED")
+	m.Block(at(1, 2, 2), blk("b1", "POSITION_OCCUPIED"))
 	s := m.Snapshot()
-	if s.Blocked[at(1, 2, 2)] != "POSITION_OCCUPIED" {
+	if s.Blocked[at(1, 2, 2)] != blk("b1", "POSITION_OCCUPIED") {
 		t.Fatalf("Snapshot.Blocked = %v", s.Blocked)
 	}
 	r, err := storagemap.Rehydrate(tiny(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !r.Blocked(at(1, 2, 2)) || r.Free() != 3 {
-		t.Fatal("the rehydrated map lost its blocked position")
+	if !r.Blocked(at(1, 2, 2)) || r.Free() != 3 || !r.HasBlock("b1") {
+		t.Fatal("the rehydrated map lost its block")
 	}
-	s.Blocked = map[layout.Position]string{{Aisle: 1, Level: 9, Slot: 1, Depth: 1}: "X"}
+	s.Blocked = map[layout.Position]storagemap.Block{{Aisle: 1, Level: 9, Slot: 1, Depth: 1}: blk("b1", "X")}
 	if _, err := storagemap.Rehydrate(tiny(), s); !errors.Is(err, storagemap.ErrCorruptSnapshot) {
-		t.Fatalf("a blocked position outside the layout = %v, want ErrCorruptSnapshot", err)
+		t.Fatalf("a block outside the layout = %v, want ErrCorruptSnapshot", err)
 	}
-	s.Blocked = map[layout.Position]string{at(1, 1, 1): ""}
+	s.Blocked = map[layout.Position]storagemap.Block{at(1, 1, 1): blk("b1", "")}
 	if _, err := storagemap.Rehydrate(tiny(), s); !errors.Is(err, storagemap.ErrCorruptSnapshot) {
-		t.Fatalf("a blocked position without a reason = %v, want ErrCorruptSnapshot", err)
+		t.Fatalf("a block without a reason = %v, want ErrCorruptSnapshot", err)
+	}
+	s.Blocked = map[layout.Position]storagemap.Block{at(1, 1, 1): blk("b1", "X"), at(1, 2, 1): blk("b1", "X")}
+	if _, err := storagemap.Rehydrate(tiny(), s); !errors.Is(err, storagemap.ErrCorruptSnapshot) {
+		t.Fatalf("two positions under one block id = %v, want ErrCorruptSnapshot", err)
 	}
 }
 

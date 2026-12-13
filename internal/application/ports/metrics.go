@@ -15,4 +15,6 @@ import (
 type JobMetrics interface {
 	JobAccepted(ctx context.Context, kind string)
 	JobEnded(ctx context.Context, kind, outcome, reason string, took time.Duration)
+	// PortDisplaced counts one ContainerDisplacedAtPort (ADR 0007) on asrsID's output port portID.
+	PortDisplaced(ctx context.Context, asrsID, portID string)
 }

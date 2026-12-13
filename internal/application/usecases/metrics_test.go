@@ -20,9 +20,10 @@ type ended struct {
 
 // fakeMetrics records what the use cases report through ports.JobMetrics.
 type fakeMetrics struct {
-	mu       sync.Mutex
-	accepted []string
-	ended    []ended
+	mu        sync.Mutex
+	accepted  []string
+	ended     []ended
+	displaced []string
 }
 
 func (f *fakeMetrics) JobAccepted(_ context.Context, kind string) {
@@ -136,4 +137,21 @@ func TestMetricsNeverCountAnInternalReshuffle(t *testing.T) {
 	h.done(r.ID())
 	h.arrive(r.PortID(), "A")
 	m.assert(t, []string{"RETRIEVE"}, []ended{{"RETRIEVE", "completed", "", 0}})
+}
+
+func (f *fakeMetrics) PortDisplaced(_ context.Context, asrsID, portID string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.displaced = append(f.displaced, asrsID+"/"+portID)
+}
+
+func TestMetricsCountAContainerDisplacedAtAPort(t *testing.T) {
+	m := &fakeMetrics{}
+	h := newHarnessWith(t, tinyLayout(), m)
+	presentOverUnconfirmed(t, h, "X")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !reflect.DeepEqual(m.displaced, []string{"ASRS1/OUT1"}) {
+		t.Fatalf("displaced = %v, want [ASRS1/OUT1]", m.displaced)
+	}
 }

@@ -3,45 +3,81 @@ package storagemap
 import (
 	"errors"
 	"fmt"
+	"sort"
+	"time"
 
 	"github.com/IQVO/asrs-control/internal/domain/layout"
 )
 
-// ErrPositionNotBlocked: Unblock of a position no mismatch took out of use. (ErrNotBlocked is a
-// different thing: a back position with no container in front of it.)
-var ErrPositionNotBlocked = errors.New("storagemap: position is not blocked by a storage map mismatch")
+// ErrBlockNotFound: Release of a block id the aisle does not hold. (ErrNotBlocked is a different
+// thing: a back position with no container in front of it.)
+var ErrBlockNotFound = errors.New("storagemap: no such position block")
 
-// Block takes p out of use after the PLC and the map disagreed about it (ADR 0007): it is never
-// assigned, it no longer counts as free, and a retrieve from it fails instead of re-dispatching.
-// The map's record of p (a container, if any) is kept as it is. It reports whether p was newly
-// blocked; a position outside the aisle, or an empty reason, blocks nothing.
-func (m *Map) Block(p layout.Position, reason string) bool {
-	if !m.inAisle(p) || reason == "" || m.blocked[p] != "" {
+// Block is a PositionBlock (ADR 0007, ruling AS-R1): a rack position taken out of use after the
+// PLC and the map disagreed about it. It is addressed by its own opaque ID and the storage job
+// that found the mismatch; its position never leaves the context (invariant 6).
+type Block struct {
+	ID, StorageJobID, Reason string
+	BlockedAt                time.Time
+}
+
+func (b Block) complete() bool { return b.ID != "" && b.StorageJobID != "" && b.Reason != "" }
+
+// Block takes p out of use: it is never assigned, it no longer counts as free, and a retrieve
+// from it fails instead of re-dispatching. The map's record of p (a container, if any) is kept as
+// it is. It reports whether p was newly blocked; a position outside the aisle, an already blocked
+// one, or an incomplete block, blocks nothing.
+func (m *Map) Block(p layout.Position, b Block) bool {
+	if !m.inAisle(p) || !b.complete() || m.blocked[p].ID != "" || m.HasBlock(b.ID) {
 		return false
 	}
-	m.blocked[p] = reason
+	m.blocked[p] = b
 	return true
 }
 
-// Unblock puts a blocked position back into use.
-func (m *Map) Unblock(p layout.Position) error {
-	if m.blocked[p] == "" {
-		return ErrPositionNotBlocked
+// Release puts the position of block id back into use and returns the block.
+func (m *Map) Release(id string) (Block, error) {
+	for p, b := range m.blocked {
+		if b.ID == id {
+			delete(m.blocked, p)
+			return b, nil
+		}
 	}
-	delete(m.blocked, p)
-	return nil
+	return Block{}, ErrBlockNotFound
+}
+
+// HasBlock reports whether the aisle holds block id.
+func (m *Map) HasBlock(id string) bool {
+	for _, b := range m.blocked {
+		if b.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Blocks is every block of the aisle, oldest first (then by id). No position is returned.
+func (m *Map) Blocks() []Block {
+	out := make([]Block, 0, len(m.blocked))
+	for _, b := range m.blocked {
+		out = append(out, b)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].BlockedAt.Equal(out[j].BlockedAt) {
+			return out[i].BlockedAt.Before(out[j].BlockedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
 }
 
 // Blocked reports whether p is out of use after a mismatch.
-func (m *Map) Blocked(p layout.Position) bool { return m.blocked[p] != "" }
-
-// BlockedCount is the number of blocked positions of the aisle.
-func (m *Map) BlockedCount() int { return len(m.blocked) }
+func (m *Map) Blocked(p layout.Position) bool { return m.blocked[p].ID != "" }
 
 // Unreachable reports whether a retrieve from p cannot run: p, or the front it is reached
 // through, is blocked.
 func (m *Map) Unreachable(p layout.Position) bool {
-	return m.blocked[p] != "" || (p.Depth == 2 && m.blocked[p.Front()] != "")
+	return m.Blocked(p) || (p.Depth == 2 && m.Blocked(p.Front()))
 }
 
 // blockedEmpty counts the blocked positions not already counted as occupied or reserved.
@@ -56,11 +92,11 @@ func (m *Map) blockedEmpty() int {
 }
 
 func (m *Map) restoreBlocked(s Snapshot) error {
-	for p, r := range s.Blocked {
-		if !m.inAisle(p) || r == "" {
-			return fmt.Errorf("%w: blocked position %s", ErrCorruptSnapshot, p)
+	for p, b := range s.Blocked {
+		if !m.inAisle(p) || !b.complete() || m.HasBlock(b.ID) {
+			return fmt.Errorf("%w: block %q at %s", ErrCorruptSnapshot, b.ID, p)
 		}
-		m.blocked[p] = r
+		m.blocked[p] = b
 	}
 	return nil
 }

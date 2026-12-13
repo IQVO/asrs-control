@@ -90,8 +90,10 @@ func TestAJobDoneTheMapCannotApplyBlocksThePosition(t *testing.T) {
 	}
 }
 
-func TestARetrieveOverAnUnconfirmedContainerRaisesTheDisplacedFact(t *testing.T) {
-	h := newHarness(t, tinyLayout())
+// presentOverUnconfirmed finishes a retrieve of A onto OUT1 while the map still holds prev there
+// (prev's pickup was never confirmed) and returns the retrieve.
+func presentOverUnconfirmed(t *testing.T, h *harness, prev string) *storagejob.Job {
+	t.Helper()
 	h.stored("A", "IN1")
 	r := h.retrieve("A")
 	h.ackLast()
@@ -101,19 +103,25 @@ func TestARetrieveOverAnUnconfirmedContainerRaisesTheDisplacedFact(t *testing.T)
 		t.Fatal(err)
 	}
 	s := m.Snapshot()
-	s.Presented["OUT1"] = "X" // the map still holds X on the port: its pickup was never confirmed
+	s.Presented["OUT1"] = prev
 	m, err = storagemap.Rehydrate(tinyLayout(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = maps.Save(h.ctx, "ASRS1", m)
 	h.done(r.ID())
+	return r
+}
+
+func TestARetrieveOverAnUnconfirmedContainerRaisesTheDisplacedFact(t *testing.T) {
+	h := newHarness(t, tinyLayout())
+	r := presentOverUnconfirmed(t, h, "X")
 	ds := eventsOf[storagejob.ContainerDisplacedAtPort](h)
 	if len(ds) != 1 || ds[0].AsrsID != "ASRS1" || ds[0].PortID != "OUT1" || ds[0].DisplacedContainerID != "X" ||
 		ds[0].ByJobID != r.ID() || ds[0].ByContainerID != "A" || !ds[0].At.Equal(h.clock.Now()) {
 		t.Fatalf("displaced = %+v", ds)
 	}
-	m, _ = maps.Get(h.ctx, tinyLayout(), 1)
+	m, _ := memory.NewStorageMaps(h.db).Get(h.ctx, tinyLayout(), 1)
 	if m.Presented("OUT1") != "A" {
 		t.Fatal("the PLC stays the physical truth: A is on the port")
 	}

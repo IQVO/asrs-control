@@ -149,3 +149,15 @@ func TestNilMetricsAreANoOp(t *testing.T) {
 	m.JobEnded(context.Background(), "STORE", "completed", "", time.Second)
 	m.TelegramRetransmitted(context.Background(), "ASRS1", "STORE")
 }
+
+func TestMetricsCountDisplacedContainersByPort(t *testing.T) {
+	m, r := newMetrics(t)
+	m.PortDisplaced(context.Background(), "ASRS1", "OUT1")
+	var none *telemetry.Metrics
+	none.PortDisplaced(context.Background(), "ASRS1", "OUT1")
+	got := collect(t, r)
+	n := sumOf(t, got["asrs_control.port.displaced"], attribute.String("asrs_id", "ASRS1"), attribute.String("port_id", "OUT1"))
+	if n != 1 {
+		t.Errorf("displaced = %d, want 1", n)
+	}
+}
