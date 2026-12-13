@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/IQVO/asrs-control/internal/application/ports"
@@ -67,6 +68,10 @@ type Deps struct {
 type Service struct {
 	d       Deps
 	layouts map[string]layout.Layout
+	// waits is the block each output port was last seen waiting on ("asrs/port" -> block id), so
+	// the WARN is logged once per stall. It only drives the log; the gauge is recomputed.
+	waitsMu sync.Mutex
+	waits   map[string]string
 }
 
 // New validates the layouts.
@@ -77,7 +82,7 @@ func New(d Deps) (*Service, error) {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	s := &Service{d: d, layouts: map[string]layout.Layout{}}
+	s := &Service{d: d, layouts: map[string]layout.Layout{}, waits: map[string]string{}}
 	for _, l := range d.Layouts {
 		if err := l.Validate(); err != nil {
 			return nil, err

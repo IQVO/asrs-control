@@ -24,6 +24,7 @@ type fakeMetrics struct {
 	accepted  []string
 	ended     []ended
 	displaced []string
+	waiting   map[string]bool // asrs/port -> the last waiting_on_block value set
 }
 
 func (f *fakeMetrics) JobAccepted(_ context.Context, kind string) {
@@ -154,4 +155,20 @@ func TestMetricsCountAContainerDisplacedAtAPort(t *testing.T) {
 	if !reflect.DeepEqual(m.displaced, []string{"ASRS1/OUT1"}) {
 		t.Fatalf("displaced = %v, want [ASRS1/OUT1]", m.displaced)
 	}
+}
+
+func (f *fakeMetrics) PortWaitingOnBlock(_ context.Context, asrsID, portID string, waiting bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.waiting == nil {
+		f.waiting = map[string]bool{}
+	}
+	f.waiting[asrsID+"/"+portID] = waiting
+}
+
+func (f *fakeMetrics) waitingOn(port string) (bool, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w, set := f.waiting["ASRS1/"+port]
+	return w, set
 }

@@ -106,3 +106,9 @@ func (m *Map) restoreBlocked(s Snapshot) error {
 
 // Empty reports whether the map has p neither occupied nor reserved.
 func (m *Map) Empty(p layout.Position) bool { return m.slots[p] == "" && m.reserved[p] == "" }
+
+// BlockAt is the block that took p out of use, if any.
+func (m *Map) BlockAt(p layout.Position) (Block, bool) {
+	b := m.blocked[p]
+	return b, b.ID != ""
+}

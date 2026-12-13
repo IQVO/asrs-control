@@ -161,3 +161,34 @@ func TestMetricsCountDisplacedContainersByPort(t *testing.T) {
 		t.Errorf("displaced = %d, want 1", n)
 	}
 }
+
+func gaugeOf(t *testing.T, data metricdata.Aggregation, want ...attribute.KeyValue) int64 {
+	t.Helper()
+	g, ok := data.(metricdata.Gauge[int64])
+	if !ok {
+		t.Fatalf("aggregation %T is not an int64 gauge", data)
+	}
+	set := attribute.NewSet(want...)
+	for _, dp := range g.DataPoints {
+		if dp.Attributes.Equals(&set) {
+			return dp.Value
+		}
+	}
+	t.Fatalf("no data point with attributes %v in %+v", want, g.DataPoints)
+	return 0
+}
+
+func TestMetricsGaugeAPortWaitingOnABlock(t *testing.T) {
+	m, r := newMetrics(t)
+	at := []attribute.KeyValue{attribute.String("asrs_id", "ASRS1"), attribute.String("port_id", "OUT1")}
+	m.PortWaitingOnBlock(context.Background(), "ASRS1", "OUT1", true)
+	if n := gaugeOf(t, collect(t, r)["asrs_control.port.waiting_on_block"], at...); n != 1 {
+		t.Fatalf("waiting_on_block = %d, want 1", n)
+	}
+	m.PortWaitingOnBlock(context.Background(), "ASRS1", "OUT1", false)
+	if n := gaugeOf(t, collect(t, r)["asrs_control.port.waiting_on_block"], at...); n != 0 {
+		t.Fatalf("waiting_on_block after the release = %d, want 0", n)
+	}
+	var none *telemetry.Metrics
+	none.PortWaitingOnBlock(context.Background(), "ASRS1", "OUT1", true)
+}
