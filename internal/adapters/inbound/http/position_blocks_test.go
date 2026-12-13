@@ -3,6 +3,7 @@ package http_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,5 +71,23 @@ func TestReleasingABlockIsIdempotentAndThenNotFound(t *testing.T) {
 	}
 	if items, _ := decode(t, a.do(http.MethodGet, "/asrs/ASRS1/position-blocks", "", ""))["items"].([]any); len(items) != 0 {
 		t.Fatalf("after the release = %v", items)
+	}
+}
+
+func TestReleasedByIsBoundedLikeAnID(t *testing.T) {
+	a := newAPI(t)
+	blockOne(t, a)
+	items, _ := decode(t, a.do(http.MethodGet, "/asrs/ASRS1/position-blocks", "", ""))["items"].([]any)
+	path := "/asrs/ASRS1/position-blocks/" + items[0].(map[string]any)["block_id"].(string) + "/releases"
+	for name, body := range map[string]string{
+		"129 runes":      `{"released_by":"` + strings.Repeat("é", 129) + `"}`,
+		"a control char": `{"released_by":"op\u0007"}`,
+	} {
+		if rec := a.do(http.MethodPost, path, body, ""); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: release = %d %s, want 400", name, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := a.do(http.MethodPost, path, `{"released_by":"`+strings.Repeat("é", 128)+`"}`, ""); rec.Code != http.StatusOK {
+		t.Fatalf("128 runes: release = %d %s, want 200", rec.Code, rec.Body.String())
 	}
 }
