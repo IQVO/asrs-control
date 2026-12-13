@@ -107,6 +107,10 @@ func (e Event) kindMissing() string {
 			required{"a consistent unit count", e.UnitsTotal >= 0 && e.UnitsAvailable >= 0 && e.UnitsAvailable <= e.UnitsTotal},
 			required{"open_jobs", e.OpenJobs >= 0},
 		)
+	case KindPositionBlocked:
+		return firstMissing(required{"block_id", e.BlockID != ""}, required{"storage_job_id", e.JobID != ""}, required{"reason", e.Reason != ""})
+	case KindPositionUnblocked:
+		return firstMissing(required{"block_id", e.BlockID != ""})
 	default:
 		return "a known kind"
 	}

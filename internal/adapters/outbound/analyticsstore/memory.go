@@ -1,8 +1,10 @@
 package analyticsstore
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -22,6 +24,7 @@ type MemoryStore struct {
 	failures  map[string]memFailure // by event id
 	units     map[string]report.UnitChange
 	capacity  map[string]report.CapacitySample
+	blocks    map[string]report.PositionBlockRow // by block id
 	// Fail, when set, is returned by the next Apply (and cleared), to drive
 	// the consumer's transient and rejection paths.
 	Fail error
@@ -42,6 +45,7 @@ func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		processed: map[string]time.Time{}, stored: map[string]memJob{}, presented: map[string]memJob{},
 		failures: map[string]memFailure{}, units: map[string]report.UnitChange{}, capacity: map[string]report.CapacitySample{},
+		blocks: map[string]report.PositionBlockRow{},
 	}
 }
 
@@ -82,6 +86,14 @@ func (m *MemoryStore) Apply(_ context.Context, e report.Event) (bool, error) {
 		m.failures[e.EventID] = memFailure{asrs: e.AsrsID, reason: report.NormalizeReason(e.Reason), at: at}
 	case report.KindUnitState:
 		m.units[e.EventID] = report.UnitChange{AsrsID: e.AsrsID, UnitID: e.UnitID, State: report.NormalizeState(e.State), At: at}
+	case report.KindPositionBlocked:
+		b := m.blocks[e.BlockID]
+		b.BlockID, b.AsrsID, b.StorageJobID, b.Reason, b.BlockedAt = e.BlockID, e.AsrsID, e.JobID, e.Reason, at
+		m.blocks[e.BlockID] = b
+	case report.KindPositionUnblocked:
+		b := m.blocks[e.BlockID]
+		b.BlockID, b.AsrsID, b.UnblockedAt = e.BlockID, e.AsrsID, &at
+		m.blocks[e.BlockID] = b
 	default: // Validate admitted only the capacity kind here
 		m.capacity[e.EventID] = report.CapacitySample{AsrsID: e.AsrsID, At: at, UnitsTotal: e.UnitsTotal, OpenJobs: e.OpenJobs}
 	}
@@ -268,3 +280,21 @@ func (m *MemoryStore) LastEventAt(context.Context) (*time.Time, error) {
 
 // Ping is the twin's readiness check: always ready.
 func (m *MemoryStore) Ping(context.Context) error { return nil }
+
+var _ report.BlockHistory = (*MemoryStore)(nil)
+
+// PositionBlocks implements report.BlockHistory.
+func (m *MemoryStore) PositionBlocks(_ context.Context, asrsID string) ([]report.PositionBlockRow, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []report.PositionBlockRow{}
+	for _, b := range m.blocks {
+		if b.AsrsID == asrsID {
+			out = append(out, b)
+		}
+	}
+	slices.SortFunc(out, func(a, b report.PositionBlockRow) int {
+		return cmp.Or(a.BlockedAt.Compare(b.BlockedAt), cmp.Compare(a.BlockID, b.BlockID))
+	})
+	return out, nil
+}

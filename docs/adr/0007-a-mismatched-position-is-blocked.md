@@ -40,7 +40,9 @@ rack position in REST or in events.
    the aisle's row lock, which every assignment already takes. A separate `position_blocks` table would be a second
    source of truth for "is this position usable" that the scheduler would have to join under the same lock. JSONB
    carries the ids cleanly, and a row written before this decodes to no blocks, so there is no migration. A released
-   block leaves the snapshot; its history is the `StoragePositionUnblocked` event (and its analytics twin).
+   block leaves the snapshot. Its history outlives the Kafka retention: cmd/asrs-projector folds the two
+   positionblock facts into `position_block_facts` (analytical migration 0002: block id, AS/RS, storage job,
+   reason, blocked and released instants; no position, and not who released it, which is free text).
    Rehydrate refuses a block outside the layout, an incomplete block or two positions under one id.
 3. **A blocked position is out of use.** It is never assigned, nor is the back position behind a blocked front
    (the shuttle reaches the back through the front). It no longer counts in `positions_free`, and neither does an
