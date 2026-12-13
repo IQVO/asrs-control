@@ -36,3 +36,11 @@ type StorageJobFailed struct {
 	PLCReason                      string
 	At, PLCTime, AcceptedAt        time.Time
 }
+
+// ContainerDisplacedAtPort: a retrieve's JOB_DONE put its container on an output port the map
+// still held another container on (that pickup was never confirmed). The PLC is the physical
+// truth, so the map now holds ByContainerID; this records the overlap (ADR 0007).
+type ContainerDisplacedAtPort struct {
+	AsrsID, PortID, DisplacedContainerID, ByJobID, ByContainerID string
+	At                                                           time.Time
+}

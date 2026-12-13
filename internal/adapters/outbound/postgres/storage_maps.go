@@ -38,6 +38,7 @@ type snapshotJSON struct {
 	Retrieving  map[string]string `json:"retrieving"`
 	Moving      map[string]string `json:"moving"`
 	Presented   map[string]string `json:"presented"`
+	Blocked     []slotJSON        `json:"blocked,omitempty"`
 }
 
 func slots(m map[layout.Position]string) []slotJSON {
@@ -69,7 +70,7 @@ func unslots(in []slotJSON) map[layout.Position]string {
 func encodeSnapshot(s storagemap.Snapshot) ([]byte, []string, error) {
 	b, err := json.Marshal(snapshotJSON{Occupied: slots(s.Occupied), Reserved: slots(s.Reserved),
 		ReservedFor: slots(s.ReservedContainer),
-		Retrieving:  s.Retrieving, Moving: s.Moving, Presented: s.Presented})
+		Retrieving:  s.Retrieving, Moving: s.Moving, Presented: s.Presented, Blocked: slots(s.Blocked)})
 	containers := make([]string, 0, len(s.Occupied))
 	for _, c := range s.Occupied {
 		containers = append(containers, c)
@@ -85,7 +86,7 @@ func decodeSnapshot(aisle int, b []byte) (storagemap.Snapshot, error) {
 	}
 	return storagemap.Snapshot{Aisle: aisle, Occupied: unslots(j.Occupied), Reserved: unslots(j.Reserved),
 		ReservedContainer: unslots(j.ReservedFor),
-		Retrieving:        j.Retrieving, Moving: j.Moving, Presented: j.Presented}, nil
+		Retrieving:        j.Retrieving, Moving: j.Moving, Presented: j.Presented, Blocked: unslots(j.Blocked)}, nil
 }
 
 // Ensure creates the missing aisle rows and refuses a stored map the layout cannot hold.

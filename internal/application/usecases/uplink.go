@@ -100,6 +100,7 @@ func (a *aisle) jobDone(ctx context.Context, t telegrams.UpTelegram) error {
 	}
 	if err := a.applyMotion(ctx, j); err != nil {
 		a.s.d.Log.ErrorContext(ctx, "the storage map disagrees with the PLC's JOB_DONE", "job", j.ID(), "error", sanitizeErr(err))
+		a.blockMismatch(ctx, j, plcReasonJobDone)
 		return a.fail(ctx, j, storagejob.Failure{Reason: storagejob.ReasonStorageMapMismatch, At: a.now, PLCTime: t.Timestamp})
 	}
 	evs, err := j.CompleteMotion(a.now, t.Timestamp)
@@ -120,7 +121,7 @@ func (a *aisle) applyMotion(ctx context.Context, j *storagejob.Job) error {
 	default:
 		replaced, err := a.m.CompleteRetrieve(j.ContainerID(), j.From(), j.PortID())
 		if replaced != "" {
-			a.s.d.Log.WarnContext(ctx, "presented over a container whose pickup was never confirmed", "port", sanitizeLog(j.PortID()), "replaced", sanitizeLog(replaced))
+			a.displaced(ctx, j, replaced)
 		}
 		return err
 	}
@@ -135,7 +136,11 @@ func (a *aisle) jobFailed(ctx context.Context, t telegrams.UpTelegram) error {
 		a.s.d.Log.WarnContext(ctx, "JOB_FAILED for a job that is not with the PLC; ignored", "job", j.ID(), "status", sanitizeLog(string(j.Status())))
 		return nil
 	}
-	return a.fail(ctx, j, storagejob.Failure{Reason: storagejob.ReasonForPLC(t.Reason), PLCReason: t.Reason, At: a.now, PLCTime: t.Timestamp})
+	reason := storagejob.ReasonForPLC(t.Reason)
+	if reason == storagejob.ReasonStorageMapMismatch {
+		a.blockMismatch(ctx, j, t.Reason)
+	}
+	return a.fail(ctx, j, storagejob.Failure{Reason: reason, PLCReason: t.Reason, At: a.now, PLCTime: t.Timestamp})
 }
 
 func (a *aisle) unitState(ctx context.Context, t telegrams.UpTelegram) error {
