@@ -1,0 +1,70 @@
+---
+id: release-position-block
+title: "Release a position block"
+description: "An operator found the rack and the storage map agree again; the position is back in use, counts as free again and is raised as StoragePositionUnblocked (with AsrsCapacityChanged) in the same unit of work. A released or unknown block is `404 position-block-not-found`. The body is optional."
+sidebar_label: "Release a position block"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: docs/api-reference/rest/asrs-control-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Release a position block"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/asrs/{asrsId}/position-blocks/{blockId}/releases"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+An operator found the rack and the storage map agree again; the position is back in use, counts as free again and is raised as StoragePositionUnblocked (with AsrsCapacityChanged) in the same unit of work. A released or unknown block is `404 position-block-not-found`. The body is optional.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./release-position-block.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./release-position-block.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./release-position-block.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

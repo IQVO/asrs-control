@@ -155,6 +155,43 @@ paths:
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
 
+  /asrs/{asrsId}/position-blocks:
+    get:
+      operationId: listPositionBlocks
+      x-pagination-exempt: view
+      summary: List the position blocks of an AS/RS
+      description: >-
+        Every rack position a storage map mismatch took out of use (ADR 0007), oldest first, as an opaque block id and
+        the storage job that found the mismatch. The rack position itself never leaves the context (invariant 6); an
+        operator finds it on the equipment HMI by the storage job id. Bounded by the layout's positions, so not paged.
+      tags: [asrs]
+      parameters: [{$ref: '#/components/parameters/AsrsId'}]
+      responses:
+        '200': {description: The blocks., content: {application/json: {schema: {$ref: '#/components/schemas/PositionBlockList'}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+  /asrs/{asrsId}/position-blocks/{blockId}/releases:
+    post:
+      operationId: releasePositionBlock
+      summary: Release a position block
+      description: >-
+        An operator found the rack and the storage map agree again; the position is back in use, counts as free again
+        and is raised as StoragePositionUnblocked (with AsrsCapacityChanged) in the same unit of work. A released or
+        unknown block is `404 position-block-not-found`. The body is optional.
+      tags: [asrs]
+      parameters: [{$ref: '#/components/parameters/AsrsId'}, {$ref: '#/components/parameters/BlockId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/PositionBlockReleaseRequest'}}}
+      responses:
+        '200':
+          description: The block is released.
+          headers: {Idempotency-Replayed: {$ref: '#/components/headers/IdempotencyReplayed'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/PositionBlockRelease'}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+
   /reports/asrs-performance:
     servers:
       - url: http://localhost:8092
@@ -217,6 +254,7 @@ components:
     AsrsId: {name: asrsId, in: path, required: true, description: The AS/RS id of the layout file., schema: {$ref: '#/components/schemas/Id'}}
     StorageJobId: {name: storageJobId, in: path, required: true, description: The storage job id (`sj-<uuid>`)., schema: {$ref: '#/components/schemas/Id'}}
     PortId: {name: portId, in: path, required: true, description: An output port of the AS/RS., schema: {$ref: '#/components/schemas/Id'}}
+    BlockId: {name: blockId, in: path, required: true, description: The opaque id of a position block., schema: {$ref: '#/components/schemas/Id'}}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -306,6 +344,28 @@ components:
       type: object
       required: [asrs_id, port_id, container_id]
       properties: {asrs_id: {type: string}, port_id: {type: string}, container_id: {type: string}}
+    PositionBlock:
+      type: object
+      description: A rack position out of use after a storage map mismatch, named by an opaque id. No rack position (invariant 6).
+      required: [block_id, storage_job_id, reason, blocked_at]
+      properties:
+        block_id: {type: string, description: Opaque id of the block.}
+        storage_job_id: {type: string, description: The storage job whose PLC report found the mismatch.}
+        reason: {type: string, description: 'The PLC reason (POSITION_OCCUPIED, CONTAINER_NOT_AT_POSITION, POSITION_BLOCKED) or JOB_DONE_NOT_APPLICABLE.'}
+        blocked_at: {type: string, format: date-time}
+    PositionBlockList:
+      type: object
+      required: [items]
+      properties: {items: {type: array, items: {$ref: '#/components/schemas/PositionBlock'}}}
+    PositionBlockReleaseRequest:
+      type: object
+      additionalProperties: false
+      properties: {released_by: {type: string, minLength: 1, maxLength: 128, description: Who released it.}}
+    PositionBlockRelease:
+      allOf:
+        - $ref: '#/components/schemas/PositionBlock'
+        - type: object
+          properties: {released_by: {type: string}}
     AsrsView:
       type: object
       required: [asrs_id, aisles, ports, recommended_input_port_id, capacity]
