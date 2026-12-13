@@ -1,9 +1,10 @@
 package storagemap
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/IQVO/asrs-control/internal/domain/layout"
@@ -62,11 +63,8 @@ func (m *Map) Blocks() []Block {
 	for _, b := range m.blocked {
 		out = append(out, b)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].BlockedAt.Equal(out[j].BlockedAt) {
-			return out[i].BlockedAt.Before(out[j].BlockedAt)
-		}
-		return out[i].ID < out[j].ID
+	slices.SortFunc(out, func(a, b Block) int {
+		return cmp.Or(a.BlockedAt.Compare(b.BlockedAt), cmp.Compare(a.ID, b.ID))
 	})
 	return out
 }
