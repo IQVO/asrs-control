@@ -80,3 +80,15 @@ Feature: asrs-control stores, retrieves and reshuffles containers in a double-de
     Then the next command is a "CANCEL" of "A"
     When the PLC refuses the pending command with "JOB_RUNNING"
     Then the job of "A" is "ACKNOWLEDGED"
+
+  Scenario: a mismatched position is blocked until an operator releases it (ADR 0007)
+    When container "A" is requested for storage through "IN1"
+    And the PLC fails the pending command with "POSITION_OCCUPIED"
+    Then the job of "A" failed with "STORAGE_MAP_MISMATCH"
+    And the AS/RS has 1 position block found by the job of "A"
+    And 3 positions are free
+    And 1 "StoragePositionBlocked" event was published
+    When the operator releases the position block
+    Then the AS/RS has 0 position blocks
+    And 4 positions are free
+    And 1 "StoragePositionUnblocked" event was published
