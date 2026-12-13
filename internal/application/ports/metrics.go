@@ -15,4 +15,9 @@ import (
 type JobMetrics interface {
 	JobAccepted(ctx context.Context, kind string)
 	JobEnded(ctx context.Context, kind, outcome, reason string, took time.Duration)
+	// PortDisplaced counts one ContainerDisplacedAtPort (ADR 0007) on asrsID's output port portID.
+	PortDisplaced(ctx context.Context, asrsID, portID string)
+	// PortWaitingOnBlock sets asrsID's output port portID as waiting (or not) on a PositionBlock: its
+	// next queued retrieve is unreachable behind a blocked front (ADR 0007). Recomputed every pass.
+	PortWaitingOnBlock(ctx context.Context, asrsID, portID string, waiting bool)
 }

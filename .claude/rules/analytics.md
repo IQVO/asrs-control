@@ -18,7 +18,7 @@ side consumes the facts this context already publishes; do not change the encode
 from here.
 
 - Source: ONLY `warehouse.asrs-control.analytics` (never `.events`, never a sibling's topic, never a REST or MCP call to a
-  sibling; `internal/architecture/analytics_fitness_test.go` enforces it). Five projected types, dispatched on the FULL
+  sibling; `internal/architecture/analytics_fitness_test.go` enforces it). The projected types are `report.Kinds` (ADR 0006 plus ADR 0007 decision 2), dispatched on the FULL
   CloudEvents `type` (`internal/adapters/inbound/kafka/analytics_decode.go`); anything else (a later wave's
   `PortReleased`, non-CloudEvents) is skipped with a sampled WARN.
 - **No PII, no free text**: ids, codes, counts and instants only. Never read or store `reference`, the scanned container id,

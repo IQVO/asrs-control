@@ -59,7 +59,7 @@ type agentSurface struct {
 }
 
 var agentSurfaces = []agentSurface{
-	{"mcp", "../adapters/inbound/mcp", "../../cmd/mcp", []string{"Asrs", "AsrsIDs", "Capacity", "Job", "ListJobs"}, "/internal/adapters/inbound/a2a"},
+	{"mcp", "../adapters/inbound/mcp", "../../cmd/mcp", []string{"Asrs", "AsrsIDs", "Capacity", "Job", "ListJobs", "PositionBlocks"}, "/internal/adapters/inbound/a2a"}, // PositionBlocks: ADR 0007,
 	{"a2a", "../adapters/inbound/a2a", "../../cmd/a2a", []string{"Capacity", "Job"}, "/internal/adapters/inbound/mcp"},
 }
 

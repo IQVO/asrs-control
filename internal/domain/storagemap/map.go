@@ -46,6 +46,7 @@ type Map struct {
 	retrieving map[string]string          // container -> retrieve job id
 	moving     map[string]string          // container -> reshuffle job id
 	presented  map[string]string          // output port -> container ("" = free)
+	blocked    map[layout.Position]Block  // position -> the PositionBlock that took it out of use
 }
 
 // New is the empty map of one aisle.
@@ -53,7 +54,7 @@ func New(l layout.Layout, aisle int) *Map {
 	m := &Map{l: l, aisle: aisle,
 		slots: map[layout.Position]string{}, where: map[string]layout.Position{},
 		reserved: map[layout.Position]string{}, reservedBy: map[layout.Position]string{}, retrieving: map[string]string{},
-		moving: map[string]string{}, presented: map[string]string{}}
+		moving: map[string]string{}, presented: map[string]string{}, blocked: map[layout.Position]Block{}}
 	for _, p := range l.OutputPorts(aisle) {
 		m.presented[p.ID] = ""
 	}
@@ -70,13 +71,16 @@ type Snapshot struct {
 	Retrieving        map[string]string
 	Moving            map[string]string
 	Presented         map[string]string
+	// Blocked is every position a storage map mismatch took out of use, with its PositionBlock.
+	Blocked map[layout.Position]Block
 }
 
 // Snapshot copies the map's state.
 func (m *Map) Snapshot() Snapshot {
 	return Snapshot{Aisle: m.aisle, Occupied: maps.Clone(m.slots), Reserved: maps.Clone(m.reserved),
 		ReservedContainer: maps.Clone(m.reservedBy),
-		Retrieving:        maps.Clone(m.retrieving), Moving: maps.Clone(m.moving), Presented: maps.Clone(m.presented)}
+		Retrieving:        maps.Clone(m.retrieving), Moving: maps.Clone(m.moving), Presented: maps.Clone(m.presented),
+		Blocked: maps.Clone(m.blocked)}
 }
 
 // Rehydrate rebuilds a map and refuses a snapshot the layout cannot hold.
@@ -92,6 +96,9 @@ func Rehydrate(l layout.Layout, s Snapshot) (*Map, error) {
 		return nil, err
 	}
 	if err := m.restorePorts(s); err != nil {
+		return nil, err
+	}
+	if err := m.restoreBlocked(s); err != nil {
 		return nil, err
 	}
 	if err := m.checkConsistent(); err != nil {
@@ -182,8 +189,10 @@ func (m *Map) Position(container string) (layout.Position, bool) {
 // Occupied is the number of containers in the aisle's rack.
 func (m *Map) Occupied() int { return len(m.slots) }
 
-// Free is the number of positions neither occupied nor reserved.
-func (m *Map) Free() int { return m.l.PositionsPerAisle() - len(m.slots) - len(m.reserved) }
+// Free is the number of positions neither occupied, reserved nor blocked.
+func (m *Map) Free() int {
+	return m.l.PositionsPerAisle() - len(m.slots) - len(m.reserved) - m.blockedEmpty()
+}
 
 // Presented is the container waiting on an output port ("" when free).
 func (m *Map) Presented(port string) string { return m.presented[port] }

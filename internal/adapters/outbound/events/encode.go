@@ -7,6 +7,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/domain/capacity"
 	"github.com/IQVO/asrs-control/internal/domain/equipment"
 	"github.com/IQVO/asrs-control/internal/domain/storagejob"
+	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
 
 // Payloads (apis/asyncapi.yaml). *_at is asrs-control's clock; plc_timestamp is the PLC
@@ -86,6 +87,15 @@ func describe(e any) (occurrence, error) {
 	case storagejob.StorageJobFailed:
 		return occurrence{"storagejob", "StorageJobFailed", ev.JobID, ev.At, storageJobFailed{ev.JobID, ev.AsrsID, string(ev.Kind),
 			ev.ContainerID, ev.PortID, ev.Reference, string(ev.Reason), ev.PLCReason, ev.At.UTC(), plcTime(ev.PLCTime)}}, nil
+	case storagejob.ContainerDisplacedAtPort:
+		return occurrence{"storagejob", "ContainerDisplacedAtPort", ev.ByJobID, ev.At, containerDisplaced{ev.AsrsID, ev.PortID,
+			ev.DisplacedContainerID, ev.ByJobID, ev.ByContainerID, ev.At.UTC()}}, nil
+	case storagemap.StoragePositionBlocked:
+		return occurrence{"positionblock", "StoragePositionBlocked", ev.BlockID, ev.At, positionBlocked{ev.BlockID, ev.AsrsID,
+			ev.StorageJobID, ev.Reason, ev.At.UTC()}}, nil
+	case storagemap.StoragePositionUnblocked:
+		return occurrence{"positionblock", "StoragePositionUnblocked", ev.BlockID, ev.At, positionUnblocked{ev.BlockID, ev.AsrsID,
+			ev.At.UTC(), ev.By}}, nil
 	case equipment.EquipmentStateChanged:
 		return occurrence{"equipmentunit", "EquipmentStateChanged", ev.AsrsID + "/" + ev.UnitID, ev.At, equipmentStateChanged{
 			ev.AsrsID, ev.UnitID, ev.Aisle, string(ev.State), string(ev.Previous), ev.At.UTC(), plcTime(ev.PLCTime)}}, nil
@@ -95,4 +105,30 @@ func describe(e any) (occurrence, error) {
 	default:
 		return occurrence{}, fmt.Errorf("events: no CloudEvents encoder for %T", e)
 	}
+}
+
+type containerDisplaced struct {
+	AsrsID               string    `json:"asrs_id"`
+	PortID               string    `json:"port_id"`
+	DisplacedContainerID string    `json:"displaced_container_id"`
+	ByJobID              string    `json:"by_job_id"`
+	ByContainerID        string    `json:"by_container_id"`
+	DisplacedAt          time.Time `json:"displaced_at"`
+}
+
+// positionBlocked and positionUnblocked carry a PositionBlock by its opaque id, never its rack
+// position (invariant 6, ADR 0007).
+type positionBlocked struct {
+	BlockID      string    `json:"block_id"`
+	AsrsID       string    `json:"asrs_id"`
+	StorageJobID string    `json:"storage_job_id"`
+	Reason       string    `json:"reason"`
+	BlockedAt    time.Time `json:"blocked_at"`
+}
+
+type positionUnblocked struct {
+	BlockID     string    `json:"block_id"`
+	AsrsID      string    `json:"asrs_id"`
+	UnblockedAt time.Time `json:"unblocked_at"`
+	UnblockedBy string    `json:"unblocked_by,omitempty"`
 }

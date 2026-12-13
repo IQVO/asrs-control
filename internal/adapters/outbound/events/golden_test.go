@@ -12,6 +12,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/domain/capacity"
 	"github.com/IQVO/asrs-control/internal/domain/equipment"
 	"github.com/IQVO/asrs-control/internal/domain/storagejob"
+	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
 
 type recorder struct{ msgs []outbox.Message }
@@ -118,4 +119,25 @@ func TestAnUnknownEventIsAnErrorAndNothingIsWritten(t *testing.T) {
 	if err := events.NewSink(rec, func() string { return "x" }).Append(context.Background()); err != nil || len(rec.msgs) != 0 {
 		t.Fatal("an empty Append wrote something")
 	}
+}
+
+func TestContainerDisplacedAtPortGolden(t *testing.T) {
+	check(t, storagejob.ContainerDisplacedAtPort{AsrsID: "ASRS1", PortID: "OUT1", DisplacedContainerID: "C1", ByJobID: "sj-5", ByContainerID: "C2", At: at},
+		"com.warehouse.wes.asrs-control.storagejob.ContainerDisplacedAtPort", "sj-5", "ContainerDisplacedAtPort",
+		`{"asrs_id":"ASRS1","port_id":"OUT1","displaced_container_id":"C1","by_job_id":"sj-5","by_container_id":"C2","displaced_at":"2026-11-20T08:00:01Z"}`)
+}
+
+func TestStoragePositionBlockedGolden(t *testing.T) {
+	check(t, storagemap.StoragePositionBlocked{AsrsID: "ASRS1", BlockID: "blk-1", StorageJobID: "sj-5", Reason: "POSITION_OCCUPIED", At: at},
+		"com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked", "blk-1", "StoragePositionBlocked",
+		`{"block_id":"blk-1","asrs_id":"ASRS1","storage_job_id":"sj-5","reason":"POSITION_OCCUPIED","blocked_at":"2026-11-20T08:00:01Z"}`)
+}
+
+func TestStoragePositionUnblockedGolden(t *testing.T) {
+	check(t, storagemap.StoragePositionUnblocked{AsrsID: "ASRS1", BlockID: "blk-1", By: "operator-7", At: at},
+		"com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked", "blk-1", "StoragePositionUnblocked",
+		`{"block_id":"blk-1","asrs_id":"ASRS1","unblocked_at":"2026-11-20T08:00:01Z","unblocked_by":"operator-7"}`)
+	check(t, storagemap.StoragePositionUnblocked{AsrsID: "ASRS1", BlockID: "blk-1", At: at},
+		"com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked", "blk-1", "StoragePositionUnblocked",
+		`{"block_id":"blk-1","asrs_id":"ASRS1","unblocked_at":"2026-11-20T08:00:01Z"}`)
 }

@@ -48,10 +48,20 @@ func (s *Service) observeAfterCommit(ctx, base context.Context, a *aisle) {
 		return
 	}
 	accepted, ends := a.accepted, endsOf(a.events)
-	if len(accepted) == 0 && len(ends) == 0 {
+	var displaced []string
+	for _, e := range a.events {
+		if ev, ok := e.(storagejob.ContainerDisplacedAtPort); ok {
+			displaced = append(displaced, ev.PortID)
+		}
+	}
+	if len(accepted) == 0 && len(ends) == 0 && len(displaced) == 0 {
 		return
 	}
+	asrsID := a.l.ID
 	s.d.UoW.AfterCommit(ctx, func() {
+		for _, p := range displaced {
+			m.PortDisplaced(base, asrsID, p)
+		}
 		for _, k := range accepted {
 			m.JobAccepted(base, string(k))
 		}

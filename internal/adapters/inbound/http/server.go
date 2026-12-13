@@ -69,6 +69,7 @@ func NewRouter(s *Server, logger *slog.Logger) http.Handler {
 	r.Get("/readyz", s.handleReadyz)
 	r.Get("/asrs/{asrsId}", s.handleGetAsrs)
 	r.Get("/asrs/{asrsId}/storage-jobs/{storageJobId}", s.handleGetJob)
+	r.Get("/asrs/{asrsId}/position-blocks", s.handleListPositionBlocks)
 	r.Group(func(r chi.Router) {
 		if s.Idempotency != nil {
 			r.Use(s.Idempotency)
@@ -76,6 +77,7 @@ func NewRouter(s *Server, logger *slog.Logger) http.Handler {
 		r.Post("/asrs/{asrsId}/storage-jobs", s.handleCreateJob)
 		r.Post("/asrs/{asrsId}/storage-jobs/{storageJobId}/cancellation", s.handleCancel)
 		r.Post("/asrs/{asrsId}/ports/{portId}/pickups", s.handlePickup)
+		r.Post("/asrs/{asrsId}/position-blocks/{blockId}/releases", s.handleReleasePositionBlock)
 	})
 	logger.Debug("router built")
 	return r

@@ -16,7 +16,8 @@ measured by. The network baseline asks for throughput, failure reasons and avail
 machine, in the vocabulary of FEM 9.222 (availability, downtime, MTTR, MTBF) so that a number means what the
 standard says it means.
 
-Every figure below that this context can compute is derivable from the five facts it already publishes. So, as in the
+Every figure below that this context can compute is derivable from the facts listed in `report.Kinds` (the five
+below; ADR 0007 decision 2 adds the two positionblock facts). So, as in the
 pilots, **nothing new is published**: the projector reads back the twin the service already writes. Two figures need a
 fact that does not exist yet; they are reported as documented nulls (section 2), not guessed.
 
@@ -140,8 +141,9 @@ reserved `extraEnv` names. Nothing in the api, its relay, its consumers or its t
 ## Consequences
 
 - The `.analytics` twin gains one service-owned consumer group (`asrs-control-analytics`); its contract is unchanged.
-  Rule 11 (every producer event has a consumer): none of the five asrs types carries `x-no-consumer-reason` (material-
-  flow-control consumes all five), so no registry removal is due here; the ecosystem catalogue should list the
+  Rule 11 (every producer event has a consumer): none of the five asrs types this ADR projects carries
+  `x-no-consumer-reason` (material-flow-control consumes all five; the positionblock facts of `report.Kinds`, ADR 0007
+  decision 2, do carry one), so no registry removal is due here; the ecosystem catalogue should list the
   projector as one more consumer of the twin.
 - The model starts at the earliest retained offset; history before that is not in it.
 - `apis/openapi.yaml` changes additively (two paths, schemas, a tag and prose). Pinned copies of this file in consumers,

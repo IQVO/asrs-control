@@ -52,6 +52,17 @@ const (
 	INSERT INTO unit_state_changes (event_id, asrs_id, unit_id, aisle, state, previous_state, changed_at)
 	VALUES ($1, $2, $3, $4, $5, $6, $7)`
 
+	insertBlockedSQL = `
+	INSERT INTO position_block_facts (block_id, asrs_id, storage_job_id, reason, blocked_at)
+	VALUES ($1, $2, $3, $4, $5)
+	ON CONFLICT (block_id) DO UPDATE SET storage_job_id = EXCLUDED.storage_job_id, reason = EXCLUDED.reason,
+		blocked_at = EXCLUDED.blocked_at`
+
+	insertUnblockedSQL = `
+	INSERT INTO position_block_facts (block_id, asrs_id, unblocked_at)
+	VALUES ($1, $2, $3)
+	ON CONFLICT (block_id) DO UPDATE SET unblocked_at = EXCLUDED.unblocked_at`
+
 	insertCapacitySQL = `
 	INSERT INTO capacity_samples (event_id, asrs_id, units_total, units_available, open_jobs, measured_at)
 	VALUES ($1, $2, $3, $4, $5, $6)`
@@ -100,6 +111,10 @@ func project(ctx context.Context, tx pgx.Tx, e report.Event) error {
 		_, err = tx.Exec(ctx, insertUnitStateSQL, e.EventID, e.AsrsID, e.UnitID, e.Aisle, report.NormalizeState(e.State), report.NormalizeState(e.PreviousState), e.OccurredAt)
 	case report.KindCapacity:
 		_, err = tx.Exec(ctx, insertCapacitySQL, e.EventID, e.AsrsID, e.UnitsTotal, e.UnitsAvailable, e.OpenJobs, e.OccurredAt)
+	case report.KindPositionBlocked:
+		_, err = tx.Exec(ctx, insertBlockedSQL, e.BlockID, e.AsrsID, e.JobID, e.Reason, e.OccurredAt)
+	case report.KindPositionUnblocked:
+		_, err = tx.Exec(ctx, insertUnblockedSQL, e.BlockID, e.AsrsID, e.OccurredAt)
 	default:
 		err = fmt.Errorf("%w %q", errUnknownKind, e.Kind)
 	}

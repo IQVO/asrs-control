@@ -17,6 +17,7 @@ const (
 	entityStorageJob    = "storagejob"
 	entityEquipmentUnit = "equipmentunit"
 	entityAsrs          = "asrs"
+	entityPositionBlock = "positionblock"
 )
 
 // projectedKinds maps the FULL CloudEvents type of each projected event
@@ -24,11 +25,13 @@ const (
 // projected; a type a later wave adds is skipped until it is projected too.
 func projectedKinds() map[string]report.Kind {
 	return map[string]report.Kind{
-		cloudevents.Type(entityStorageJob, string(report.KindContainerStored)):    report.KindContainerStored,
-		cloudevents.Type(entityStorageJob, string(report.KindContainerPresented)): report.KindContainerPresented,
-		cloudevents.Type(entityStorageJob, string(report.KindJobFailed)):          report.KindJobFailed,
-		cloudevents.Type(entityEquipmentUnit, string(report.KindUnitState)):       report.KindUnitState,
-		cloudevents.Type(entityAsrs, string(report.KindCapacity)):                 report.KindCapacity,
+		cloudevents.Type(entityStorageJob, string(report.KindContainerStored)):      report.KindContainerStored,
+		cloudevents.Type(entityStorageJob, string(report.KindContainerPresented)):   report.KindContainerPresented,
+		cloudevents.Type(entityStorageJob, string(report.KindJobFailed)):            report.KindJobFailed,
+		cloudevents.Type(entityEquipmentUnit, string(report.KindUnitState)):         report.KindUnitState,
+		cloudevents.Type(entityAsrs, string(report.KindCapacity)):                   report.KindCapacity,
+		cloudevents.Type(entityPositionBlock, string(report.KindPositionBlocked)):   report.KindPositionBlocked,
+		cloudevents.Type(entityPositionBlock, string(report.KindPositionUnblocked)): report.KindPositionUnblocked,
 	}
 }
 
@@ -48,6 +51,10 @@ type analyticsData struct {
 	FailedAt    time.Time `json:"failed_at"`
 	ChangedAt   time.Time `json:"changed_at"`
 	MeasuredAt  time.Time `json:"measured_at"`
+	BlockedAt   time.Time `json:"blocked_at"`
+	UnblockedAt time.Time `json:"unblocked_at"`
+
+	BlockID string `json:"block_id"`
 
 	ScanResult string `json:"scan_result"`
 	JobKind    string `json:"job_kind"`
@@ -79,7 +86,7 @@ func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 		JobID: d.StorageJobID, ContainerID: d.ContainerID, PortID: d.PortID,
 		ScanResult: d.ScanResult, JobKind: d.JobKind, Reason: d.Reason, PLCReason: d.PLCReason,
 		UnitID: d.UnitID, Aisle: d.Aisle, State: d.State, PreviousState: d.PreviousState,
-		UnitsTotal: d.UnitsTotal, UnitsAvailable: d.UnitsAvailable, OpenJobs: d.OpenJobs,
+		UnitsTotal: d.UnitsTotal, UnitsAvailable: d.UnitsAvailable, OpenJobs: d.OpenJobs, BlockID: d.BlockID,
 	}
 	if err := e.Validate(); err != nil {
 		return report.Event{}, err
@@ -88,11 +95,14 @@ func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 }
 
 // subject is the aggregate id the fact's CloudEvents subject must carry: the
-// storage job id, "<asrs_id>/<unit_id>" for a unit, the AS/RS id for capacity.
+// storage job id, "<asrs_id>/<unit_id>" for a unit, the AS/RS id for capacity, the block id
+// for a position block.
 func (d analyticsData) subject(kind report.Kind) string {
 	switch kind {
 	case report.KindUnitState:
 		return d.AsrsID + "/" + d.UnitID
+	case report.KindPositionBlocked, report.KindPositionUnblocked:
+		return d.BlockID
 	case report.KindCapacity:
 		return d.AsrsID
 	default:
@@ -112,6 +122,10 @@ func (d analyticsData) instant(kind report.Kind) time.Time {
 		return d.FailedAt
 	case report.KindUnitState:
 		return d.ChangedAt
+	case report.KindPositionBlocked:
+		return d.BlockedAt
+	case report.KindPositionUnblocked:
+		return d.UnblockedAt
 	default:
 		return d.MeasuredAt
 	}

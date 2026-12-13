@@ -19,6 +19,8 @@ unit of work ([Architecture](/docs/overview/architecture#the-aisle-unit-of-work)
 | `RequestRetrieve` | same route, kind RETRIEVE | the container is stored here and has no open job; `port_id` (optional) an OUTPUT port of the container's aisle, else the aisle's first output port; the aisle is not HELD | marks the container leaving and queues a RETRIEVE | `AsrsCapacityChanged` |
 | `Cancel` | `POST .../storage-jobs/{storageJobId}/cancellation` | an external job of this AS/RS that is still open and not AWAITING_ARRIVAL | QUEUED: CANCELLED at once (`200`); DISPATCHED/ACKNOWLEDGED: CANCEL telegram, CANCEL_REQUESTED (`202`) | `StorageJobFailed` reason CANCELLED when cancelled |
 | `ConfirmPickup` | `POST /asrs/{asrsId}/ports/{portId}/pickups` | an OUTPUT port that holds exactly that container | frees the port; the next retrieve to it can be dispatched | none directly; the next dispatch may follow |
+| `PositionBlocks` | `GET /asrs/{asrsId}/position-blocks`, MCP `list_position_blocks` | a known AS/RS | reads every PositionBlock: block id, storage job id, reason, blocked at; no rack position (ADR 0007) | none |
+| `ReleasePositionBlock` | `POST /asrs/{asrsId}/position-blocks/{blockId}/releases` | an unreleased block of the AS/RS (else 404 position-block-not-found) | the position is in use and free again | `StoragePositionUnblocked`, `AsrsCapacityChanged` |
 
 Refusals map to problem types with replay classes ([API overview](/docs/api-reference#errors)).
 

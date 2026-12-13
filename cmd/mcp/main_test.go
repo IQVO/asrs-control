@@ -49,8 +49,8 @@ func TestRootAndMCPPathsServeTheReadOnlyTools(t *testing.T) {
 			t.Fatalf("connect %s: %v", path, err)
 		}
 		tools, err := session.ListTools(context.Background(), nil)
-		if err != nil || len(tools.Tools) != 5 {
-			t.Fatalf("%s: tools = %v (%v), want 5", path, tools, err)
+		if err != nil || len(tools.Tools) != 6 {
+			t.Fatalf("%s: tools = %v (%v), want 6", path, tools, err)
 		}
 		for _, tool := range tools.Tools {
 			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {

@@ -25,12 +25,17 @@ func valid(kind report.Kind) report.Event {
 		e.UnitID, e.State = "A1", "HELD"
 	case report.KindCapacity:
 		e.UnitsTotal, e.UnitsAvailable, e.OpenJobs = 4, 3, 2
+	case report.KindPositionBlocked:
+		e.BlockID, e.JobID, e.Reason = "blk-1", "sj-1", "POSITION_OCCUPIED"
+	case report.KindPositionUnblocked:
+		e.BlockID = "blk-1"
 	}
 	return e
 }
 
 func TestKindsListsTheFiveProjectedFacts(t *testing.T) {
-	want := []report.Kind{"ContainerStored", "ContainerPresentedAtPort", "StorageJobFailed", "EquipmentStateChanged", "AsrsCapacityChanged"}
+	want := []report.Kind{"ContainerStored", "ContainerPresentedAtPort", "StorageJobFailed", "EquipmentStateChanged", "AsrsCapacityChanged",
+		"StoragePositionBlocked", "StoragePositionUnblocked"}
 	if got := report.Kinds(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Kinds() = %v, want %v", got, want)
 	}
@@ -163,5 +168,20 @@ func TestNotYetNamesWhatEachNullKPINeeds(t *testing.T) {
 	}
 	if got[0].Needs == "" || got[1].Needs == "" {
 		t.Fatal("each documented null must say what it needs")
+	}
+}
+
+func TestAPositionBlockFactNeedsItsBlockID(t *testing.T) {
+	for _, k := range []report.Kind{report.KindPositionBlocked, report.KindPositionUnblocked} {
+		e := valid(k)
+		e.BlockID = ""
+		if err := e.Validate(); !errors.Is(err, report.ErrInvalidEvent) || !strings.Contains(err.Error(), "block_id") {
+			t.Errorf("%s without block_id: %v", k, err)
+		}
+	}
+	e := valid(report.KindPositionBlocked)
+	e.JobID = ""
+	if err := e.Validate(); err == nil || !strings.Contains(err.Error(), "storage_job_id") {
+		t.Errorf("StoragePositionBlocked without storage_job_id: %v", err)
 	}
 }

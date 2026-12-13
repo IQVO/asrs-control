@@ -14,6 +14,7 @@ import (
 type store interface {
 	report.Projection
 	report.Reader
+	report.BlockHistory
 }
 
 // runContract is THE contract of the analytical store (ADR 0006). It runs
@@ -28,6 +29,7 @@ func runContract(t *testing.T, newStore func(t *testing.T) store) {
 	t.Run("capacity samples come with the carry-in", func(t *testing.T) { contractCapacity(t, newStore(t)) })
 	t.Run("the freshness basis is the newest CloudEvents time", func(t *testing.T) { contractLastEvent(t, newStore(t)) })
 	t.Run("an invalid fact is rejected and leaves nothing", func(t *testing.T) { contractRejected(t, newStore(t)) })
+	t.Run("position blocks keep their history", func(t *testing.T) { contractPositionBlocks(t, newStore(t)) })
 }
 
 var (
@@ -281,5 +283,42 @@ func assertEqual[T any](t *testing.T, what string, got, want []T, eq func(g, w T
 		if !eq(got[i], want[i]) {
 			t.Errorf("%s row %d = %+v, want %+v", what, i, got[i], want[i])
 		}
+	}
+}
+
+func contractPositionBlocks(t *testing.T, s store) {
+	blocked := report.Event{Kind: report.KindPositionBlocked, EventID: "evt-b1", AsrsID: "ASRS1", BlockID: "blk-1", JobID: "sj-1",
+		Reason: "POSITION_OCCUPIED", At: nov3.Add(time.Hour), OccurredAt: nov3}
+	released := report.Event{Kind: report.KindPositionUnblocked, EventID: "evt-u1", AsrsID: "ASRS1", BlockID: "blk-1",
+		At: nov4.Add(time.Hour), OccurredAt: nov4}
+	other := report.Event{Kind: report.KindPositionBlocked, EventID: "evt-b2", AsrsID: "ASRS2", BlockID: "blk-2", JobID: "sj-2",
+		Reason: "POSITION_BLOCKED", At: nov3.Add(time.Hour), OccurredAt: nov3}
+	for _, e := range []report.Event{blocked, released, other} {
+		if applied, err := s.Apply(ctx, e); err != nil || !applied {
+			t.Fatalf("apply %s: %v %v", e.EventID, applied, err)
+		}
+	}
+	if applied, err := s.Apply(ctx, released); err != nil || applied {
+		t.Fatalf("replay: applied=%v err=%v; want a no-op", applied, err)
+	}
+	assertReleasedBlock(t, s)
+	open, err := s.PositionBlocks(ctx, "ASRS2")
+	if err != nil || len(open) != 1 || open[0].UnblockedAt != nil {
+		t.Fatalf("an open block = %+v, %v", open, err)
+	}
+}
+
+func assertReleasedBlock(t *testing.T, s store) {
+	t.Helper()
+	got, err := s.PositionBlocks(ctx, "ASRS1")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("history = %+v, %v", got, err)
+	}
+	b := got[0]
+	if b.BlockID != "blk-1" || b.StorageJobID != "sj-1" || b.Reason != "POSITION_OCCUPIED" || !b.BlockedAt.Equal(nov3) {
+		t.Fatalf("block = %+v", b)
+	}
+	if b.UnblockedAt == nil || !b.UnblockedAt.Equal(nov4) {
+		t.Fatalf("release instant = %v, want %s", b.UnblockedAt, nov4)
 	}
 }

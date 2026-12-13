@@ -254,4 +254,5 @@ func InitializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^(\d+) "([^"]*)" events? (?:was|were) published$`, w.eventCount)
 	sc.Step(`^the only events naming "([^"]*)" are "([^"]*)"$`, w.onlyEventsNaming)
 	registerAnalyticsSteps(sc, w)
+	registerPositionBlockSteps(sc, w)
 }

@@ -18,18 +18,21 @@ import (
 // the CloudEvents event names (the last segment of `type`).
 type Kind string
 
-// The five facts of warehouse.asrs-control.analytics.
+// The facts of warehouse.asrs-control.analytics the projection folds in.
 const (
 	KindContainerStored    Kind = "ContainerStored"
 	KindContainerPresented Kind = "ContainerPresentedAtPort"
 	KindJobFailed          Kind = "StorageJobFailed"
 	KindUnitState          Kind = "EquipmentStateChanged"
 	KindCapacity           Kind = "AsrsCapacityChanged"
+	KindPositionBlocked    Kind = "StoragePositionBlocked"
+	KindPositionUnblocked  Kind = "StoragePositionUnblocked"
 )
 
 // Kinds lists the projected kinds in the order the asyncapi publishes them.
 func Kinds() []Kind {
-	return []Kind{KindContainerStored, KindContainerPresented, KindJobFailed, KindUnitState, KindCapacity}
+	return []Kind{KindContainerStored, KindContainerPresented, KindJobFailed, KindUnitState, KindCapacity,
+		KindPositionBlocked, KindPositionUnblocked}
 }
 
 // Event is one decoded analytics fact ready to project: the union of the five
@@ -63,6 +66,8 @@ type Event struct {
 	UnitsTotal     int // AsrsCapacityChanged
 	UnitsAvailable int
 	OpenJobs       int
+
+	BlockID string // StoragePositionBlocked, StoragePositionUnblocked (JobID and Reason as for a failure)
 }
 
 // Projection is the WRITER port: Apply records the event id and projects the
@@ -133,4 +138,19 @@ type Reader interface {
 	// LastEventAt is the CloudEvents time of the newest event the projection
 	// applied (nil while it applied none): the basis of the freshness lag.
 	LastEventAt(ctx context.Context) (*time.Time, error)
+}
+
+// PositionBlockRow is one PositionBlock's history (ADR 0007): when it was raised, by which
+// storage job and PLC reason, and when it was released (nil while it is open). No rack position
+// and no free text (who released it is not projected).
+type PositionBlockRow struct {
+	BlockID, AsrsID, StorageJobID, Reason string
+	BlockedAt                             time.Time
+	UnblockedAt                           *time.Time
+}
+
+// BlockHistory reads the position-block history of one AS/RS, oldest block first. It outlives
+// the Kafka retention of the two positionblock facts.
+type BlockHistory interface {
+	PositionBlocks(ctx context.Context, asrsID string) ([]PositionBlockRow, error)
 }

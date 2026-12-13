@@ -102,6 +102,18 @@ func TestAnalyticsConsumerProjectsTheFiveTypes(t *testing.T) {
 				e.Kind, e.UnitsTotal, e.UnitsAvailable, e.OpenJobs = report.KindCapacity, 4, 3, 2
 				return e
 			}},
+		{entityPositionBlock, "StoragePositionBlocked", "blk-1", map[string]any{"block_id": "blk-1", "asrs_id": "ASRS1", "storage_job_id": "sj-4",
+			"reason": "POSITION_OCCUPIED", "blocked_at": businessRFC},
+			func(e report.Event) report.Event {
+				e.Kind, e.BlockID, e.JobID, e.Reason = report.KindPositionBlocked, "blk-1", "sj-4", "POSITION_OCCUPIED"
+				return e
+			}},
+		{entityPositionBlock, "StoragePositionUnblocked", "blk-1", map[string]any{"block_id": "blk-1", "asrs_id": "ASRS1",
+			"unblocked_at": businessRFC, "unblocked_by": "operator 7 (free text, never projected)"},
+			func(e report.Event) report.Event {
+				e.Kind, e.BlockID = report.KindPositionUnblocked, "blk-1"
+				return e
+			}},
 	}
 	for _, c := range cases {
 		p, dlq := &fakeProjection{}, &runDLQ{}

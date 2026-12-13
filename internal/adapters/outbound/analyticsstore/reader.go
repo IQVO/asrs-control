@@ -159,3 +159,25 @@ func collect[T any](ctx context.Context, pool *pgxpool.Pool, query string, scan 
 	}
 	return out, nil
 }
+
+var _ report.BlockHistory = (*Reader)(nil)
+
+const positionBlocksSQL = `
+	SELECT block_id, asrs_id, COALESCE(storage_job_id, ''), COALESCE(reason, ''), COALESCE(blocked_at, 'epoch'), unblocked_at
+	FROM position_block_facts
+	WHERE asrs_id = $1
+	ORDER BY blocked_at NULLS LAST, block_id`
+
+// PositionBlocks implements report.BlockHistory.
+func (r *Reader) PositionBlocks(ctx context.Context, asrsID string) ([]report.PositionBlockRow, error) {
+	return collect(ctx, r.pool, positionBlocksSQL, func(rows pgx.Rows) (report.PositionBlockRow, error) {
+		var b report.PositionBlockRow
+		err := rows.Scan(&b.BlockID, &b.AsrsID, &b.StorageJobID, &b.Reason, &b.BlockedAt, &b.UnblockedAt)
+		b.BlockedAt = b.BlockedAt.UTC()
+		if b.UnblockedAt != nil {
+			u := b.UnblockedAt.UTC()
+			b.UnblockedAt = &u
+		}
+		return b, err
+	}, asrsID)
+}

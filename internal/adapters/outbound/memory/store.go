@@ -58,7 +58,8 @@ func (s *Store) with(fn func(t *tables)) {
 func cloneSnapshot(m storagemap.Snapshot) storagemap.Snapshot {
 	return storagemap.Snapshot{Aisle: m.Aisle, Occupied: maps.Clone(m.Occupied), Reserved: maps.Clone(m.Reserved),
 		ReservedContainer: maps.Clone(m.ReservedContainer),
-		Retrieving:        maps.Clone(m.Retrieving), Moving: maps.Clone(m.Moving), Presented: maps.Clone(m.Presented)}
+		Retrieving:        maps.Clone(m.Retrieving), Moving: maps.Clone(m.Moving), Presented: maps.Clone(m.Presented),
+		Blocked: maps.Clone(m.Blocked)}
 }
 
 func (s *Store) save() tables {
