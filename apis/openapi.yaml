@@ -177,7 +177,8 @@ paths:
       description: >-
         An operator found the rack and the storage map agree again; the position is back in use, counts as free again
         and is raised as StoragePositionUnblocked (with AsrsCapacityChanged) in the same unit of work. A released or
-        unknown block is `404 position-block-not-found`. The body is optional.
+        unknown block is `404 position-block-not-found`; `409 idempotency-key-reused` is the Idempotency-Key middleware
+        refusing a key already used with another body (fleet rule R4). The body is optional.
       tags: [asrs]
       parameters: [{$ref: '#/components/parameters/AsrsId'}, {$ref: '#/components/parameters/BlockId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody:

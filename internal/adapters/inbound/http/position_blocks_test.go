@@ -91,3 +91,16 @@ func TestReleasedByIsBoundedLikeAnID(t *testing.T) {
 		t.Fatalf("128 runes: release = %d %s, want 200", rec.Code, rec.Body.String())
 	}
 }
+
+func TestAReleaseKeyReusedWithAnotherBodyIs409(t *testing.T) {
+	a := newAPI(t)
+	blockOne(t, a)
+	items, _ := decode(t, a.do(http.MethodGet, "/asrs/ASRS1/position-blocks", "", ""))["items"].([]any)
+	path := "/asrs/ASRS1/position-blocks/" + items[0].(map[string]any)["block_id"].(string) + "/releases"
+	if rec := a.do(http.MethodPost, path, `{"released_by":"op-1"}`, "k"); rec.Code != http.StatusOK {
+		t.Fatalf("release = %d", rec.Code)
+	}
+	if rec := a.do(http.MethodPost, path, `{"released_by":"op-2"}`, "k"); rec.Code != http.StatusConflict || decode(t, rec)["code"] != "idempotency-key-reused" {
+		t.Fatalf("reuse = %d %s, want 409 idempotency-key-reused", rec.Code, rec.Body.String())
+	}
+}
