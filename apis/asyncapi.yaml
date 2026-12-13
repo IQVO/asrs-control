@@ -55,6 +55,8 @@ tags:
     description: The asrs-control bounded context (WCS tier).
   - name: storagejob
     description: Events raised by the StorageJob aggregate.
+  - name: positionblock
+    description: Events about a PositionBlock (ADR 0007); named by an opaque block id, never a rack position.
   - name: equipmentunit
     description: Events raised by the EquipmentUnit aggregate.
   - name: asrs
@@ -82,6 +84,8 @@ channels:
           - $ref: '#/components/messages/EquipmentStateChanged'
           - $ref: '#/components/messages/AsrsCapacityChanged'
           - $ref: '#/components/messages/ContainerDisplacedAtPort'
+          - $ref: '#/components/messages/StoragePositionBlocked'
+          - $ref: '#/components/messages/StoragePositionUnblocked'
   warehouse.asrs-control.analytics:
     description: The analytics twin of every integration event (same id, type and data; analytics dataschema). Not an integration contract.
     servers: [production]
@@ -99,6 +103,8 @@ channels:
           - $ref: '#/components/messages/EquipmentStateChanged'
           - $ref: '#/components/messages/AsrsCapacityChanged'
           - $ref: '#/components/messages/ContainerDisplacedAtPort'
+          - $ref: '#/components/messages/StoragePositionBlocked'
+          - $ref: '#/components/messages/StoragePositionUnblocked'
 
   asrs/v1/{asrsId}/down:
     description: |
@@ -329,6 +335,54 @@ components:
             datacontenttype: application/json
             dataschema: urn:warehouse:asrs-control:events:ContainerDisplacedAtPort:v1
             data: {asrs_id: ASRS1, port_id: OUT1, displaced_container_id: C-0003, by_job_id: sj-9c03, by_container_id: C-0004, displaced_at: '2026-11-20T08:07:00Z'}
+    StoragePositionBlocked:
+      name: StoragePositionBlocked
+      title: Storage position blocked
+      summary: A storage map mismatch took a rack position out of use.
+      description: '`type` = `com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked`; subject and key = the opaque `block_id`. The block is named by its id and the storage job that found the mismatch; the rack position never leaves the context (invariant 6, ADR 0007, ruling AS-R1). Release it with `POST /asrs/{asrsId}/position-blocks/{blockId}/releases`.'
+      x-no-consumer-reason: 'an operator fact; no context on develop reacts to a blocked position (capacity reaches material-flow-control through AsrsCapacityChanged)'
+      contentType: application/cloudevents+json
+      tags:
+        - name: positionblock
+      payload:
+        $ref: '#/components/schemas/StoragePositionBlockedEvent'
+      examples:
+        - name: position-occupied
+          summary: The PLC reported POSITION_OCCUPIED for store sj-9c01.
+          payload:
+            specversion: '1.0'
+            id: 71111111-2222-4333-8444-555555555555
+            source: /warehouse/asrs-control
+            type: com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked
+            subject: blk-7f21
+            time: '2026-11-20T08:08:00Z'
+            datacontenttype: application/json
+            dataschema: urn:warehouse:asrs-control:events:StoragePositionBlocked:v1
+            data: {block_id: blk-7f21, asrs_id: ASRS1, storage_job_id: sj-9c01, reason: POSITION_OCCUPIED, blocked_at: '2026-11-20T08:08:00Z'}
+    StoragePositionUnblocked:
+      name: StoragePositionUnblocked
+      title: Storage position unblocked
+      summary: An operator released a position block; the position is in use again.
+      description: '`type` = `com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked`; subject and key = the `block_id`. No rack position (invariant 6, ADR 0007).'
+      x-no-consumer-reason: 'an operator fact; no context on develop reacts to a released block (capacity reaches material-flow-control through AsrsCapacityChanged)'
+      contentType: application/cloudevents+json
+      tags:
+        - name: positionblock
+      payload:
+        $ref: '#/components/schemas/StoragePositionUnblockedEvent'
+      examples:
+        - name: released
+          summary: An operator released blk-7f21.
+          payload:
+            specversion: '1.0'
+            id: 81111111-2222-4333-8444-555555555555
+            source: /warehouse/asrs-control
+            type: com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked
+            subject: blk-7f21
+            time: '2026-11-20T09:00:00Z'
+            datacontenttype: application/json
+            dataschema: urn:warehouse:asrs-control:events:StoragePositionUnblocked:v1
+            data: {block_id: blk-7f21, asrs_id: ASRS1, unblocked_at: '2026-11-20T09:00:00Z', unblocked_by: operator-7}
 
     StoreTelegram:
       name: STORE
@@ -574,6 +628,35 @@ components:
                 by_job_id: {type: string, description: The retrieve that presented over it.}
                 by_container_id: {type: string, description: The container the PLC now has on the port.}
                 displaced_at: {type: string, format: date-time}
+    StoragePositionBlockedEvent:
+      allOf:
+        - $ref: '#/components/schemas/CloudEventEnvelope'
+        - type: object
+          properties:
+            type: {type: string, const: com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked}
+            data:
+              type: object
+              required: [block_id, asrs_id, storage_job_id, reason, blocked_at]
+              properties:
+                block_id: {type: string, description: Opaque id of the position block. Not a rack position.}
+                asrs_id: {type: string}
+                storage_job_id: {type: string, description: The storage job whose PLC report found the mismatch.}
+                reason: {type: string, description: 'The PLC reason (POSITION_OCCUPIED, CONTAINER_NOT_AT_POSITION, POSITION_BLOCKED) or JOB_DONE_NOT_APPLICABLE.'}
+                blocked_at: {type: string, format: date-time}
+    StoragePositionUnblockedEvent:
+      allOf:
+        - $ref: '#/components/schemas/CloudEventEnvelope'
+        - type: object
+          properties:
+            type: {type: string, const: com.warehouse.wes.asrs-control.positionblock.StoragePositionUnblocked}
+            data:
+              type: object
+              required: [block_id, asrs_id, unblocked_at]
+              properties:
+                block_id: {type: string}
+                asrs_id: {type: string}
+                unblocked_at: {type: string, format: date-time}
+                unblocked_by: {type: string, description: Who released it; absent when the caller did not say.}
     TelegramPosition:
       type: object
       required: [aisle, level, slot, depth]
