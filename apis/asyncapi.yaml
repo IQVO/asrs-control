@@ -340,7 +340,7 @@ components:
       title: Storage position blocked
       summary: A storage map mismatch took a rack position out of use.
       description: '`type` = `com.warehouse.wes.asrs-control.positionblock.StoragePositionBlocked`; subject and key = the opaque `block_id`. The block is named by its id and the storage job that found the mismatch; the rack position never leaves the context (invariant 6, ADR 0007). Release it with `POST /asrs/{asrsId}/position-blocks/{blockId}/releases`.'
-      x-no-consumer-reason: 'an operator fact; no context on develop reacts to a blocked position (capacity reaches material-flow-control through AsrsCapacityChanged)'
+      x-no-consumer-reason: 'pending: exception-management opens an operator case on it; until then the waiting_on_block gauge is the operator signal'
       contentType: application/cloudevents+json
       tags:
         - name: positionblock
