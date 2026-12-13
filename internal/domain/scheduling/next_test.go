@@ -176,13 +176,26 @@ func TestARetrieveFromABlockedPositionFailsWithAMismatch(t *testing.T) {
 	}
 }
 
-func TestARetrieveBehindABlockedFrontFailsWithAMismatch(t *testing.T) {
+func TestARetrieveBehindABlockedFrontWaitsAndKeepsItsPortInOrder(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
 	p := put(t, m, "C1")
 	if p.Depth != 2 {
 		t.Fatalf("a SLOW store lands at the back, got %s", p)
 	}
-	m.Block(p.Front(), storagemap.Block{ID: "b1", StorageJobID: "sj-1", Reason: "POSITION_OCCUPIED", BlockedAt: t0})
-	d := scheduling.Next(m, idle(), []*storagejob.Job{job("r", storagejob.Retrieve, storagejob.Queued, "C1", "OUT1", 1)})
-	expect(t, d, scheduling.Fail, "r")
+	q := put(t, m, "C2")
+	m.Block(p.Front(), storagemap.Block{ID: "b1", StorageJobID: "sj-1", Reason: "POSITION_BLOCKED", BlockedAt: t0})
+	open := []*storagejob.Job{
+		job("r1", storagejob.Retrieve, storagejob.Queued, "C1", "OUT1", 1),
+		job("r2", storagejob.Retrieve, storagejob.Queued, "C2", "OUT1", 2),
+		job("r3", storagejob.Retrieve, storagejob.Queued, "C2", "OUT9", 3),
+	}
+	// r1 is unreachable: it stays queued, r2 to the same port may not overtake it (invariant 4),
+	// a retrieve to another port runs.
+	expect(t, scheduling.Next(m, idle(), open), scheduling.Dispatch, "r3")
+	expect(t, scheduling.Next(m, idle(), open[:2]), scheduling.None, "")
+	if _, err := m.Release("b1"); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, scheduling.Next(m, idle(), open[:2]), scheduling.Dispatch, "r1")
+	_ = q
 }

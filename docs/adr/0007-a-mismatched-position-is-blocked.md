@@ -43,9 +43,12 @@ rack position in REST or in events.
    block leaves the snapshot; its history is the `StoragePositionUnblocked` event (and its analytics twin).
    Rehydrate refuses a block outside the layout, an incomplete block or two positions under one id.
 3. **A blocked position is out of use.** It is never assigned, nor is the back position behind a blocked front
-   (the shuttle reaches the back through the front). It no longer counts in `positions_free`; the changed count
-   leaves on the existing `AsrsCapacityChanged` in the same unit of work. A queued retrieve whose container sits on a
-   blocked position, or behind a blocked front, fails `STORAGE_MAP_MISMATCH` at dispatch instead of being sent again.
+   (the shuttle reaches the back through the front). It no longer counts in `positions_free`, and neither does an
+   empty back behind a blocked front; the changed count leaves on the existing `AsrsCapacityChanged` in the same unit
+   of work. A queued retrieve whose container sits **on** a blocked position fails `STORAGE_MAP_MISMATCH` at dispatch
+   instead of being sent again: that location is in doubt. A retrieve whose container sits **behind** a blocked front
+   stays QUEUED as unreachable: that location is not in doubt. It holds its output port, so later retrieves to the
+   port keep their order (invariant 4), and it is dispatched in the unit of work that releases the block.
    The map's record of the position (a container, if any) is kept as it is: the block records doubt, not a new truth.
 4. **Facts.** `StoragePositionBlocked {block_id, asrs_id, storage_job_id, reason, blocked_at}` and
    `StoragePositionUnblocked {block_id, asrs_id, unblocked_at, unblocked_by?}` (type prefix
@@ -73,3 +76,6 @@ rack position in REST or in events.
 - `positions_free` may now fall with no job in flight; material-flow-control reads it as capacity (no contract change).
 - To find the physical slot, the operator has one extra lookup: the storage job id on the equipment HMI.
 - The operator sees a displaced container as an event and a metric instead of a log line.
+- A retrieve that fails `STORAGE_MAP_MISMATCH` because its container sits on a blocked position makes
+  material-flow-control open a container-track clarification for that order (no re-plan). A retrieve behind a blocked
+  front only waits.

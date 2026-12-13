@@ -105,3 +105,26 @@ func TestAStorePositionBlockedBlocksTheFrontAndTheNextStoresAvoidIt(t *testing.T
 		t.Fatalf("store B assigned %s next to the blocked front", j.To())
 	}
 }
+
+// A container behind a blocked front is where the map says: its retrieve waits for the release.
+func TestARetrieveBehindABlockedFrontWaitsQueuedAndRunsOnceTheBlockIsReleased(t *testing.T) {
+	h := newHarness(t, tinyLayout())
+	h.stored("A", "IN1") // a back
+	r := h.retrieve("A")
+	h.ackLast()
+	h.up(telegrams.UpTelegram{Type: telegrams.UpJobFailed, JobID: r.ID(), Reason: "POSITION_BLOCKED"})
+	if !blockedAt(t, h, r.From().Front()) {
+		t.Fatalf("the front %s of A is not blocked", r.From().Front())
+	}
+	again := h.retrieve("A")
+	if got := h.job(again.ID()); got.Status() != storagejob.Queued {
+		t.Fatalf("a retrieve behind a blocked front = %+v, want QUEUED", got.State())
+	}
+	id := eventsOf[storagemap.StoragePositionBlocked](h)[0].BlockID
+	if _, err := h.svc.ReleasePositionBlock(h.ctx, "ASRS1", id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.job(again.ID()); got.Status() != storagejob.Dispatched {
+		t.Fatalf("after the release the retrieve = %s, want DISPATCHED", got.Status())
+	}
+}
