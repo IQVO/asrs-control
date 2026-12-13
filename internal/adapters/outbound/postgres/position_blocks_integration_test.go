@@ -37,7 +37,7 @@ func TestStorageMapPersistsAndReleasesAPositionBlock(t *testing.T) {
 	}
 	bs := got.Blocks()
 	if len(bs) != 1 || bs[0].ID != want.ID || bs[0].StorageJobID != want.StorageJobID || bs[0].Reason != want.Reason ||
-		!bs[0].BlockedAt.Equal(t0) || !got.Blocked(p) || got.Free() != 3 {
+		!bs[0].BlockedAt.Equal(t0) || !got.Blocked(p) || got.Free() != 2 { // a blocked front takes its empty back too
 		t.Fatalf("block lost: %+v (free %d)", bs, got.Free())
 	}
 	if _, err := got.Release("blk-1"); err != nil {
