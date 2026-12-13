@@ -74,6 +74,7 @@ the type catalogue `TestEventCatalogueMatchesContract` checks `apis/asyncapi.yam
 | `com.warehouse.wes.asrs-control.storagejob.StorageJobFailed` | events + analytics | storage job id | `urn:warehouse:asrs-control:events:StorageJobFailed:v1` |
 | `com.warehouse.wes.asrs-control.equipmentunit.EquipmentStateChanged` | events + analytics | `<asrsId>/<unitId>` | `urn:warehouse:asrs-control:events:EquipmentStateChanged:v1` |
 | `com.warehouse.wes.asrs-control.asrs.AsrsCapacityChanged` | events + analytics | AS/RS id | `urn:warehouse:asrs-control:events:AsrsCapacityChanged:v1` |
+| `com.warehouse.wes.asrs-control.storagejob.ContainerDisplacedAtPort` | events + analytics | storage job id | `urn:warehouse:asrs-control:events:ContainerDisplacedAtPort:v1` |
 
 ### Consumed types
 

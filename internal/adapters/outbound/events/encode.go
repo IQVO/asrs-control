@@ -86,6 +86,9 @@ func describe(e any) (occurrence, error) {
 	case storagejob.StorageJobFailed:
 		return occurrence{"storagejob", "StorageJobFailed", ev.JobID, ev.At, storageJobFailed{ev.JobID, ev.AsrsID, string(ev.Kind),
 			ev.ContainerID, ev.PortID, ev.Reference, string(ev.Reason), ev.PLCReason, ev.At.UTC(), plcTime(ev.PLCTime)}}, nil
+	case storagejob.ContainerDisplacedAtPort:
+		return occurrence{"storagejob", "ContainerDisplacedAtPort", ev.ByJobID, ev.At, containerDisplaced{ev.AsrsID, ev.PortID,
+			ev.DisplacedContainerID, ev.ByJobID, ev.ByContainerID, ev.At.UTC()}}, nil
 	case equipment.EquipmentStateChanged:
 		return occurrence{"equipmentunit", "EquipmentStateChanged", ev.AsrsID + "/" + ev.UnitID, ev.At, equipmentStateChanged{
 			ev.AsrsID, ev.UnitID, ev.Aisle, string(ev.State), string(ev.Previous), ev.At.UTC(), plcTime(ev.PLCTime)}}, nil
@@ -95,4 +98,13 @@ func describe(e any) (occurrence, error) {
 	default:
 		return occurrence{}, fmt.Errorf("events: no CloudEvents encoder for %T", e)
 	}
+}
+
+type containerDisplaced struct {
+	AsrsID               string    `json:"asrs_id"`
+	PortID               string    `json:"port_id"`
+	DisplacedContainerID string    `json:"displaced_container_id"`
+	ByJobID              string    `json:"by_job_id"`
+	ByContainerID        string    `json:"by_container_id"`
+	DisplacedAt          time.Time `json:"displaced_at"`
 }

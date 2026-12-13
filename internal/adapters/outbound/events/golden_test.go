@@ -119,3 +119,9 @@ func TestAnUnknownEventIsAnErrorAndNothingIsWritten(t *testing.T) {
 		t.Fatal("an empty Append wrote something")
 	}
 }
+
+func TestContainerDisplacedAtPortGolden(t *testing.T) {
+	check(t, storagejob.ContainerDisplacedAtPort{AsrsID: "ASRS1", PortID: "OUT1", DisplacedContainerID: "C1", ByJobID: "sj-5", ByContainerID: "C2", At: at},
+		"com.warehouse.wes.asrs-control.storagejob.ContainerDisplacedAtPort", "sj-5", "ContainerDisplacedAtPort",
+		`{"asrs_id":"ASRS1","port_id":"OUT1","displaced_container_id":"C1","by_job_id":"sj-5","by_container_id":"C2","displaced_at":"2026-11-20T08:00:01Z"}`)
+}
