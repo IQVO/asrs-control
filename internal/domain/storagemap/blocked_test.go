@@ -60,7 +60,8 @@ func TestABackPositionBehindABlockedFrontIsNotAssigned(t *testing.T) {
 
 func TestAnOccupiedBlockedPositionCountsOnce(t *testing.T) {
 	m := storagemap.New(tiny(), 1)
-	p := stored(t, m, "s1", "A", storagemap.Fast)
+	// A SLOW store lands at a back, so blocking it takes out no back behind it.
+	p := stored(t, m, "s1", "A", storagemap.Slow)
 	m.Block(p, blk("b1", "CONTAINER_NOT_AT_POSITION"))
 	if got := m.Free(); got != 3 {
 		t.Fatalf("Free = %d, want 3 (the blocked position is already occupied)", got)
@@ -168,5 +169,19 @@ func TestABackPositionIsUnreachableBehindABlockedFrontButAFrontIsNotByItsBack(t 
 	m2.Block(at(1, 1, 2), blk("b2", "X"))
 	if m2.Unreachable(at(1, 1, 1)) || !m2.Unreachable(at(1, 1, 2)) {
 		t.Fatal("a front is reachable when only its back is blocked")
+	}
+}
+
+func TestBlockingAnEmptyFrontAlsoTakesItsEmptyBackOutOfTheFreeCount(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	m.Block(at(1, 1, 1), blk("b1", "POSITION_BLOCKED"))
+	if got, want := m.Free(), tiny().PositionsPerAisle()-2; got != want {
+		t.Fatalf("Free = %d, want %d (the blocked front and the back behind it)", got, want)
+	}
+	occupiedBack := storagemap.New(tiny(), 1)
+	p := stored(t, occupiedBack, "s1", "A", storagemap.Slow)
+	occupiedBack.Block(p.Front(), blk("b2", "POSITION_BLOCKED"))
+	if got, want := occupiedBack.Free(), tiny().PositionsPerAisle()-2; got != want {
+		t.Fatalf("Free = %d, want %d (an occupied back is counted once)", got, want)
 	}
 }

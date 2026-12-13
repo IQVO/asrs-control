@@ -609,7 +609,7 @@ components:
                 units_total: {type: integer, minimum: 1}
                 units_available: {type: integer, minimum: 0, description: Units not HELD.}
                 positions_total: {type: integer, minimum: 1}
-                positions_free: {type: integer, minimum: 0, description: Positions neither occupied, reserved nor blocked after a storage map mismatch (ADR 0007).}
+                positions_free: {type: integer, minimum: 0, description: Positions neither occupied, reserved nor taken out of use by a position block (ADR 0007), which counts the blocked position and an empty back behind a blocked front (never assigned).}
                 open_jobs: {type: integer, minimum: 0, description: Store and retrieve jobs without an outcome.}
                 measured_at: {type: string, format: date-time}
     ContainerDisplacedAtPortEvent:

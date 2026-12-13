@@ -78,11 +78,16 @@ func (m *Map) Unreachable(p layout.Position) bool {
 	return m.Blocked(p) || (p.Depth == 2 && m.Blocked(p.Front()))
 }
 
-// blockedEmpty counts the blocked positions not already counted as occupied or reserved.
+// blockedEmpty counts the positions a block takes out of the free count that are not already
+// counted as occupied or reserved: every empty blocked position, and an empty back behind a
+// blocked front (it is never assigned, D1).
 func (m *Map) blockedEmpty() int {
 	n := 0
 	for p := range m.blocked {
-		if m.slots[p] == "" && m.reserved[p] == "" {
+		if m.Empty(p) {
+			n++
+		}
+		if back := p.Back(); p.Depth == 1 && m.l.DoubleDeep && m.Empty(back) && !m.Blocked(back) {
 			n++
 		}
 	}
