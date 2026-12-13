@@ -99,3 +99,16 @@ func toAsrs(v usecases.AsrsView) asrsPayload {
 	}
 	return out
 }
+
+// blockPayload is a PositionBlock (ADR 0007, AS-R1): its opaque id and the job that found the
+// mismatch. No rack position (D11).
+type blockPayload struct {
+	BlockID      string    `json:"block_id"`
+	StorageJobID string    `json:"storage_job_id"`
+	Reason       string    `json:"reason"`
+	BlockedAt    time.Time `json:"blocked_at"`
+}
+
+type blockListPayload struct {
+	Items []blockPayload `json:"items"`
+}

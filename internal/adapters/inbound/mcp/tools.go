@@ -9,6 +9,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/application/usecases"
 	"github.com/IQVO/asrs-control/internal/domain/capacity"
 	"github.com/IQVO/asrs-control/internal/domain/storagejob"
+	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
 
 // Reads is the read-only slice of the application service: the reads the REST adapter serves
@@ -21,6 +22,7 @@ type Reads interface {
 	Capacity(ctx context.Context, asrsID string) (capacity.Snapshot, error)
 	Job(ctx context.Context, asrsID, jobID string) (*storagejob.Job, error)
 	ListJobs(ctx context.Context, r usecases.ListJobsRequest) (usecases.JobPage, error)
+	PositionBlocks(ctx context.Context, asrsID string) ([]storagemap.Block, error)
 }
 
 // Deps is everything the MCP surface needs, injected by the composition root.
@@ -46,7 +48,7 @@ type listJobsInput struct {
 	Limit  int    `json:"limit,omitempty" jsonschema:"optional page size 1..100; omitted means 20"`
 }
 
-// registerTools adds the five read-only tools. Each is annotated read-only, idempotent and
+// registerTools adds the six read-only tools. Each is annotated read-only, idempotent and
 // closed-world (the literal is inlined per tool so the fleet's static authority sensor can prove
 // ReadOnlyHint) and declares authority L1 (Agentic Standard v2). TestToolSurface pins the set.
 func (d Deps) registerTools(server *mcp.Server) {
@@ -79,6 +81,26 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"shape. Internal reshuffles are never listed. Read-only.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
 		Meta:        authorityMeta(authorityL1)}, d.listStorageJobs)
+	addTool(server, &mcp.Tool{Name: "list_position_blocks",
+		Description: "List an AS/RS's position blocks oldest first: rack positions a storage map mismatch took out of use " +
+			"(ADR 0007), each as an opaque block_id, the storage_job_id whose PLC report found the mismatch, the PLC reason " +
+			"and blocked_at. No rack position is exposed; releasing a block is a REST call, not a tool. Read-only; an " +
+			"unknown id fails with asrs-not-found.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
+		Meta:        authorityMeta(authorityL1)}, d.listPositionBlocks)
+}
+
+func (d Deps) listPositionBlocks(ctx context.Context, in asrsInput) (blockListPayload, error) {
+	bs, err := d.Reads.PositionBlocks(ctx, in.AsrsID)
+	if err != nil {
+		return blockListPayload{}, mapError(ctx, err)
+	}
+	out := blockListPayload{Items: make([]blockPayload, 0, len(bs))}
+	for _, b := range bs {
+		out.Items = append(out.Items, blockPayload{BlockID: b.ID, StorageJobID: b.StorageJobID, Reason: b.Reason,
+			BlockedAt: b.BlockedAt.UTC()})
+	}
+	return out, nil
 }
 
 func (d Deps) listAsrs(_ context.Context, _ noInput) (asrsList, error) {
