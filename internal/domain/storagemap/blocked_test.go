@@ -146,3 +146,27 @@ func TestAMapWithoutABlockedSetRehydrates(t *testing.T) {
 		t.Fatalf("Rehydrate(no blocked set) = %v, free %d", err, m.Free())
 	}
 }
+
+func TestBlocksAtTheSameTimeAreOrderedByID(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	m.Block(at(1, 2, 1), blk("b9", "X"))
+	m.Block(at(1, 1, 1), blk("b1", "X"))
+	m.Block(at(1, 2, 2), blk("b5", "X"))
+	bs := m.Blocks()
+	if len(bs) != 3 || bs[0].ID != "b1" || bs[1].ID != "b5" || bs[2].ID != "b9" {
+		t.Fatalf("Blocks = %+v, want b1, b5, b9", bs)
+	}
+}
+
+func TestABackPositionIsUnreachableBehindABlockedFrontButAFrontIsNotByItsBack(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	m.Block(at(1, 1, 1), blk("b1", "X"))
+	if !m.Unreachable(at(1, 1, 2)) {
+		t.Fatal("a back position behind a blocked front is unreachable")
+	}
+	m2 := storagemap.New(tiny(), 1)
+	m2.Block(at(1, 1, 2), blk("b2", "X"))
+	if m2.Unreachable(at(1, 1, 1)) || !m2.Unreachable(at(1, 1, 2)) {
+		t.Fatal("a front is reachable when only its back is blocked")
+	}
+}
