@@ -216,3 +216,14 @@ func TestADuplicateBlockIDAtAnotherPositionIsRefused(t *testing.T) {
 		t.Fatalf("Blocks = %+v, want the one entry", bs)
 	}
 }
+
+func TestBlockAtNamesTheBlockOfAPositionOnly(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	m.Block(at(1, 1, 1), blk("b1", "POSITION_BLOCKED"))
+	if b, ok := m.BlockAt(at(1, 1, 1)); !ok || b.ID != "b1" {
+		t.Fatalf("BlockAt(blocked) = %+v, %v", b, ok)
+	}
+	if b, ok := m.BlockAt(at(1, 1, 2)); ok || b.ID != "" {
+		t.Fatalf("BlockAt(not blocked) = %+v, %v", b, ok)
+	}
+}
