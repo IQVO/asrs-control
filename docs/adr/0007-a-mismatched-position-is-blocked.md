@@ -56,7 +56,8 @@ rack position in REST or in events.
 4. **Facts.** `StoragePositionBlocked {block_id, asrs_id, storage_job_id, reason, blocked_at}` and
    `StoragePositionUnblocked {block_id, asrs_id, unblocked_at, unblocked_by?}` (type prefix
    `com.warehouse.wes.asrs-control.positionblock.`, subject and key = `block_id`) go through the outbox in the unit
-   of work of the block / release, on both topics, with `x-no-consumer-reason`.
+   of work of the block / release, on both topics. exception-management consumes both: a block opens an operator case
+   and its release resolves it.
 5. **Operator surface.** `GET /asrs/{asrsId}/position-blocks` lists the blocks (oldest first,
    `x-pagination-exempt: view`: bounded by the layout's positions). `POST
    /asrs/{asrsId}/position-blocks/{blockId}/releases` (`Idempotency-Key`, optional body `{released_by}`) releases one;
