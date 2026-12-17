@@ -47,6 +47,8 @@ func skipWarnEvery() time.Duration { return time.Minute }
 // AnalyticsConsumer is the projector's consumer; see the file comment for the
 // outcome of each message.
 type AnalyticsConsumer struct {
+	// Reader, when set, is used as-is (unit tests inject one); nil means Run
+	// builds the real reader, after the topic wait (ADR 0008).
 	Reader     Reader
 	Projection report.Projection
 	DLQ        DeadLetterWriter
@@ -60,14 +62,19 @@ type AnalyticsConsumer struct {
 	skipMu sync.Mutex
 	skips  *skipSampler
 	sleep  sleepFunc // test hook; nil => real, ctx-cancellable sleep
+
+	lazy lazyReader // builds the real reader after the wait
+	wait topicWait  // ADR 0008: no group join before the topic exists
 }
 
 // NewAnalyticsConsumer constructs the consumer of topic under groupID (an
 // env-configured value from the composition root, never a literal) writing its
-// dead letters to dlqTopic. Nothing dials Kafka here.
+// dead letters to dlqTopic. Nothing dials Kafka and no group joins here: the
+// reader is built by Run once the topic exists (ADR 0008).
 func NewAnalyticsConsumer(brokers []string, topic, dlqTopic, groupID string, projection report.Projection, logger *slog.Logger) *AnalyticsConsumer {
 	return &AnalyticsConsumer{
-		Reader:     kafkago.NewReader(readerConfig(brokers, topic, groupID)),
+		lazy:       lazyReader{brokers: brokers, topic: topic, groupID: groupID},
+		wait:       newTopicWait(brokers, topic, defaultLogger(logger)),
 		Projection: projection,
 		DLQ:        newDLQWriter(brokers),
 		Topic:      topic,
@@ -76,11 +83,20 @@ func NewAnalyticsConsumer(brokers []string, topic, dlqTopic, groupID string, pro
 	}
 }
 
-// Run consumes until ctx is cancelled or the reader fails. A transient failure
+// Run first waits for the topic to exist (ADR 0008) and only then builds the
+// reader and joins the group; a cancellation during the wait ends Run with the
+// context error, exactly like a cancellation inside the loop. It consumes until ctx is cancelled or the reader fails. A transient failure
 // is retried without a bound (maxAttempts is left at zero on purpose).
 func (c *AnalyticsConsumer) Run(ctx context.Context) error {
+	if err := c.wait.await(ctx); err != nil {
+		return err // only ever the context error: cancelled while waiting, the same answer as the loop's cancellation
+	}
+	reader := c.Reader
+	if reader == nil {
+		reader = c.lazy.open()
+	}
 	loop := consumeLoop{
-		reader: c.Reader,
+		reader: reader,
 		handle: func(ctx context.Context, msg kafkago.Message) error {
 			return processTraced(ctx, c.Topic, msg, func(ctx context.Context) error { return c.HandleMessage(ctx, msg) })
 		},
@@ -92,9 +108,15 @@ func (c *AnalyticsConsumer) Run(ctx context.Context) error {
 	return loop.run(ctx)
 }
 
-// Close releases the reader and the dead-letter writer.
+// Close releases the reader (the injected one, or the one Run built; none
+// before Run is a no-op) and the dead-letter writer.
 func (c *AnalyticsConsumer) Close() error {
-	err := c.Reader.Close()
+	var err error
+	if c.Reader != nil {
+		err = c.Reader.Close()
+	} else {
+		err = c.lazy.close()
+	}
 	if c.DLQ != nil {
 		err = errors.Join(err, c.DLQ.Close())
 	}

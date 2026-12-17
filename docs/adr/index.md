@@ -17,3 +17,4 @@ sidebar_position: 0
 | [0005](0005-read-only-mcp-server-and-a2a-agent.md) | A read-only MCP server and a read-only A2A agent | Accepted (2026-11-20) |
 | [0006](0006-analytics-read-side.md) | Analytics read side: a projector and a reports binary over the context's own analytics twin | Proposed (2026-12-04) |
 | [0007](0007-a-mismatched-position-is-blocked.md) | A mismatched rack position is blocked; a displaced container at a port is a fact | Proposed (2026-12-13); supersedes the last "Known limits" bullet of ADR 0002 |
+| [0008](0008-the-analytics-consumer-waits-for-its-topic-before-joining.md) | The projector's analytics consumer waits for `warehouse.asrs-control.analytics` to exist before building its reader and joining its group (kafka-go joins inside `NewReader`; a topic missing then is never picked up): metadata poll, 250 ms to 5 s backoff, no upper bound, never creates the topic, `/readyz` unchanged; red-first integration test | Accepted (2026-12-13) |

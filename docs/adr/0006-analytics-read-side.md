@@ -143,7 +143,7 @@ reserved `extraEnv` names. Nothing in the api, its relay, its consumers or its t
 - The `.analytics` twin gains one service-owned consumer group (`asrs-control-analytics`); its contract is unchanged.
   Rule 11 (every producer event has a consumer): none of the five asrs types this ADR projects carries
   `x-no-consumer-reason` (material-flow-control consumes all five; the positionblock facts of `report.Kinds`, ADR 0007
-  decision 2, do carry one), so no registry removal is due here; the ecosystem catalogue should list the
+  decision 2, are consumed by exception-management), so no registry removal is due here; the ecosystem catalogue should list the
   projector as one more consumer of the twin.
 - The model starts at the earliest retained offset; history before that is not in it.
 - `apis/openapi.yaml` changes additively (two paths, schemas, a tag and prose). Pinned copies of this file in consumers,
