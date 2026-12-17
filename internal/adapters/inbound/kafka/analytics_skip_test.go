@@ -101,8 +101,8 @@ func TestSkipWarnInterval(t *testing.T) {
 
 func TestNewAnalyticsConsumerWiring(t *testing.T) {
 	c := NewAnalyticsConsumer([]string{"localhost:1"}, OwnAnalyticsTopic, AnalyticsDLQTopic, "group-x", &fakeProjection{}, nil)
-	if c.Topic != OwnAnalyticsTopic || c.DLQTopic != AnalyticsDLQTopic || c.Reader == nil || c.DLQ == nil || c.Logger == nil {
-		t.Fatalf("consumer = %+v", c)
+	if c.Topic != OwnAnalyticsTopic || c.DLQTopic != AnalyticsDLQTopic || c.Reader != nil || c.DLQ == nil || c.Logger == nil {
+		t.Fatalf("consumer wiring: topic=%q dlqTopic=%q reader=%v dlq=%v", c.Topic, c.DLQTopic, c.Reader, c.DLQ)
 	}
 	if OwnAnalyticsTopic != "warehouse.asrs-control.analytics" || AnalyticsDLQTopic != "warehouse.asrs-control.analytics.dlq" {
 		t.Fatal("the projector reads its own analytics twin and dead-letters to the analytics DLQ")
