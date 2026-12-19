@@ -334,12 +334,12 @@ func (o *smModel) releaseStore(t *rapid.T) {
 	}
 }
 
-// obs1 is PBT.md Observation 1: a retrieve of a back container whose front a store or reshuffle
-// has reserved is accepted, but Rehydrate then refuses the state. The owner decides; the generator
-// does not send it.
-func (o *smModel) obs1(c string) bool {
+// behindReservedFront: a back container whose front a store or reshuffle has reserved cannot be
+// retrieved yet (PBT.md Observation 1, fixed): ReserveRetrieve answers ErrContainerBusy, as D2 never
+// reserves in front of a leaving container.
+func (o *smModel) behindReservedFront(c string) bool {
 	p, in := o.inRack[c]
-	return in && p.Depth == 2 && o.reserved(front(p)) && !o.leaving(c)
+	return in && p.Depth == 2 && o.reserved(front(p))
 }
 
 func (o *smModel) reserveRetrieve(t *rapid.T) {
@@ -347,16 +347,13 @@ func (o *smModel) reserveRetrieve(t *rapid.T) {
 }
 
 func (o *smModel) doReserveRetrieve(t *rapid.T, c string) {
-	if o.obs1(c) {
-		return
-	}
 	job := o.nextJob()
 	err := o.m.ReserveRetrieve(job, c)
 	_, in := o.inRack[c]
 	switch {
 	case !in:
 		o.expect(t, "reserveRetrieve", err, storagemap.ErrContainerNotInRack)
-	case o.leaving(c):
+	case o.leaving(c), o.behindReservedFront(c):
 		o.expect(t, "reserveRetrieve", err, storagemap.ErrContainerBusy)
 	default:
 		o.expect(t, "reserveRetrieve", err, nil)
@@ -649,9 +646,7 @@ func (o *smModel) happy(t *rapid.T) []func() {
 		})
 	}
 	for _, c := range sortedKeys(o.inRack) {
-		if !o.obs1(c) { // a container already leaving is refused (ErrContainerBusy)
-			next = append(next, func() { o.doReserveRetrieve(t, c) })
-		}
+		next = append(next, func() { o.doReserveRetrieve(t, c) })         // a leaving or boxed-in one is refused (ErrContainerBusy)
 		if p := o.inRack[c]; p.Depth == 2 && o.occupant(front(p)) != "" { // a leaving blocker is refused
 			plan := func() { o.doPlanReshuffle(t, p, o.velocity(t)) }
 			next = append(next, plan, plan, plan) // the rarest journey: weighted
