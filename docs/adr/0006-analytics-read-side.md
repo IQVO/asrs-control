@@ -1,11 +1,11 @@
 # 6. Analytics read side: a projector and a reports binary over the context's own analytics twin
 
-Status: Proposed (2026-12-04). Additive: no published payload, topic, OLTP table or REST route of the api changes. Adds
+Status: Accepted (2026-12-04). Additive: no published payload, topic, OLTP table or REST route of the api changes. Adds
 two binaries (`cmd/asrs-projector`, `cmd/asrs-reports`), one analytical-database migration set (`analytics/migrations`),
 one read-only report route (plus the freshness probe of the read side), a default-off chart component and a second,
 separate database. This is the PILOT of plan item W0.7 for the three WCS controllers (asrs-control first, then
 amr-fleet-control and material-flow-control); it copies the shape of customer-ordering ADR 0018 and the colocation
-pattern of warehouse-infra ADR 0012.
+pattern of warehouse-infra ADR 0012. Implemented on `develop` (status updated 2026-12-18 from Proposed; see commit 1666a84).
 
 ## Context
 
