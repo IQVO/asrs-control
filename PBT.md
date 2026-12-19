@@ -99,3 +99,5 @@ run. Observation 1 (below) is still open: the map model's generator still skips 
 - Observation 2: the analytics consumer retries any non-deterministic projection failure forever by design (ADR 0006), so `FuzzAnalyticsConsumer*` use never-failing fakes and allow only a nil outcome; no retryable error is allowed because none can occur with those fakes.
 - Observation 3 (equivalent mutant, no action): in `storagemap.assignable`, dropping the `moving[c]` half of the D2 check is not observable, because a reshuffle only ever moves a front container, so a back container is never 'moving'.
 - Observation 4: `storagemap.Blocker` does not check `Contains`: asked about a depth-2 position of a single-deep rack it answers the front container. Not reachable from the use cases (positions come from the layout), so the model test only asks about depth-2 positions in a double-deep rack.
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
