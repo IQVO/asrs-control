@@ -22,7 +22,7 @@ The terms are the context page's ([asrs-control in the WCS design](https://iqvo.
 | **Reshuffle** | An internal MOVE of a front container that blocks the back position a retrieve needs. Invisible outside. | `storagejob.Reshuffle`, `storagemap.PlanReshuffle` |
 | **Reservation** | A position held for a store from acceptance to its outcome, so it is never assigned twice. | `storagemap.ReserveStore` |
 | **Velocity** | FAST or SLOW, from this context's own count of DONE retrieves of the container in a window. | `storagemap.Velocity`, `usecases.VelocityPolicy` |
-| **Depth rules D1, D2** | D1: a back position is assignable only while its front is clear. D2: a front is not assigned over a back that a store is on its way to, or whose container is leaving or moving. | `storagemap.assignable` |
+| **Depth rules D1, D2** | D1: a back position is assignable only while its front is clear. D2: a front is not assigned over a back that a store is on its way to, or whose container is leaving or moving; the same rule the other way round, a back container is not marked leaving while its front is reserved (`ReserveRetrieve` answers `ErrContainerBusy`). | `storagemap.assignable` |
 | **EquipmentUnit** | The combined shuttle-and-lift unit of one aisle, unit id `A<aisle>`, with its PackML state. | `equipment.Unit` |
 | **PackML state** | IDLE, EXECUTE or HELD (protocol v1 sends no other). HELD makes an aisle unavailable. | `equipment.State` |
 | **Presentation** | A retrieved container arriving at its output port, read by the port's scanner (READ, NO_READ, MISMATCH). | `storagejob.Present`, `ScanResult` |
