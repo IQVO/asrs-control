@@ -1,11 +1,11 @@
 # 7. A mismatched rack position is blocked; a displaced container at a port is a fact
 
-Status: Proposed (2026-12-13). Supersedes the last "Known limits" bullet of ADR 0002 (a JOB_FAILED for
+Status: Accepted (2026-12-13). Supersedes the last "Known limits" bullet of ADR 0002 (a JOB_FAILED for
 POSITION_OCCUPIED / CONTAINER_NOT_AT_POSITION means the map disagrees with the rack; the position is not
 quarantined). Adds three published event types (`storagejob.ContainerDisplacedAtPort`,
 `positionblock.StoragePositionBlocked`, `positionblock.StoragePositionUnblocked`), two REST routes, one read-only
 MCP tool and two metrics. Invariant 6 is unchanged. No telegram change; one analytical migration (0002
-position_block_facts).
+position_block_facts). Implemented on `develop` (status updated 2026-12-18 from Proposed; see commit 8c8bade).
 
 ## Context
 
