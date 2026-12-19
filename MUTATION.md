@@ -4,18 +4,34 @@ Gate: `.gremlins.yaml` (`efficacy: 99`, `mutant-coverage: 99`, the fleet target)
 `gremlins unleash ./internal/domain/<pkg>` (what `make mutation` and the `mutation-fast` CI job run: one run per
 package under `internal/domain/`), and over the whole domain by `make mutation-full` (the weekly `mutation` job).
 
-Measured 2026-11-20, gremlins v0.6.0, `go clean -testcache` first:
+Measured 2026-12-19 (wave 2: model-based tests for every aggregate), gremlins v0.6.0, `go clean -testcache` first,
+one `gremlins unleash <pkg>` per package with this repo's `.gremlins.yaml` (= the `mutation-fast` CI loop). "Before" is
+origin/develop at 8de6013, "after" this branch. macOS cannot apply CI's `ulimit -v 4000000`, so the local runs used an
+RSS watchdog (kill any `*.test` above 2 GB, the stand-in for that cap): it killed layout's three runaway
+`AislePositions` loop mutants and one runaway `report` mutant, which gremlins then counts KILLED, as CI does.
 
-| Package | Killed | Lived | Not covered | Timed out | Efficacy | Mutator coverage |
-|---|---|---|---|---|---|---|
-| capacity | 1 | 0 | 0 | 0 | 100.00% | 100.00% |
-| equipment | 7 | 0 | 0 | 0 | 100.00% | 100.00% |
-| layout | 57 | 0 | 0 | 3 | 100.00% | 100.00% |
-| scheduling | 5 | 0 | 0 | 0 | 100.00% | 100.00% |
-| storagejob | 31 | 0 | 0 | 0 | 100.00% | 100.00% |
-| storagemap | 72 | 0 | 0 | 0 | 100.00% | 100.00% |
+| Package | Class | Before: killed / lived / not covered | Before efficacy / coverage | After: killed / lived / not covered | After efficacy / coverage |
+|---|---|---|---|---|---|
+| capacity | B | 1 / 0 / 0 | 100.00% / 100.00% | 1 / 0 / 0 | 100.00% / 100.00% |
+| equipment | A | 7 / 0 / 0 | 100.00% / 100.00% | 7 / 0 / 0 | 100.00% / 100.00% |
+| layout | B + D | 60 / 0 / 0 | 100.00% / 100.00% | 60 / 0 / 0 | 100.00% / 100.00% |
+| scheduling | B | 7 / 0 / 0 | 100.00% / 100.00% | 7 / 0 / 0 | 100.00% / 100.00% |
+| storagejob | A | 31 / 0 / 0 | 100.00% / 100.00% | 31 / 0 / 0 | 100.00% / 100.00% |
+| storagemap | A | 89 / 0 / 0 | 100.00% / 100.00% | 89 / 0 / 0 | 100.00% / 100.00% |
+| analytics/report | B (read model math) | 93 / 0 / 0 | 100.00% / 100.00% | 93 / 0 / 0 | 100.00% / 100.00% |
 
-Aggregate (`make mutation-full`): 173 killed, 0 lived, 0 not covered, 3 timed out, efficacy 100.00%, mutator
+Every class-A package (equipment, storagejob, storagemap) is already mutated on every PR: `mutation-fast` (timeout 30 min,
+`ulimit -v 4000000`) and `make mutation` both loop `./internal/domain/*/` plus `./internal/analytics/report/`, so wave 2
+left ci.yml and the Makefile unchanged. The thresholds were already plain numbers (`efficacy: 99`, `mutant-coverage: 99`:
+gremlins fails at measured <= 99, so the gate is live); unchanged. The gremlins scores did not move: the domain packages
+were already at 100%. What wave 2 adds is a stronger oracle behind the same score (30 hand mutants outside gremlins'
+operators, every one killed: PBT.md "Model-based coverage"). Package directory and package name agree everywhere, so
+gremlins runs each package's own tests.
+
+Measured 2026-11-20 (the ratchet), for the record: capacity 1/1, equipment 7/7, layout 57/57, scheduling 5/5,
+storagejob 31/31, storagemap 72/72 killed (the mutant counts grew since with the PositionBlock and scheduling work).
+
+Aggregate (`make mutation-full`), 2026-11-20: 173 killed, 0 lived, 0 not covered, 3 timed out, efficacy 100.00%, mutator
 coverage 100.00%. Before the ratchet the same run read 163 killed, 9 lived, 8 not covered (efficacy 94.77%,
 mutator coverage 95.56%), the gate sat at 93/92 and `mutation-fast` covered `storagejob` only.
 
