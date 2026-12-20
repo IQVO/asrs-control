@@ -77,12 +77,19 @@ func (m *Map) ReserveStore(jobID, container string, v Velocity) (layout.Position
 	return p, nil
 }
 
-// ReserveRetrieve marks a stored container as leaving with jobID.
+// ReserveRetrieve marks a stored container as leaving with jobID. A back container whose front
+// position is reserved (a store on its way, or a reshuffle destination) is busy: D2 never puts a
+// reservation in front of a leaving container, and checkConsistent refuses the state, so the
+// command refuses it too (PBT.md Observation 1). The caller retries once the front is stored.
 func (m *Map) ReserveRetrieve(jobID, container string) error {
-	if _, in := m.where[container]; !in {
+	p, in := m.where[container]
+	if !in {
 		return ErrContainerNotInRack
 	}
 	if m.retrieving[container] != "" || m.moving[container] != "" {
+		return ErrContainerBusy
+	}
+	if p.Depth == 2 && m.reserved[p.Front()] != "" {
 		return ErrContainerBusy
 	}
 	m.retrieving[container] = jobID

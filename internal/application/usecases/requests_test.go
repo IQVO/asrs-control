@@ -299,3 +299,28 @@ func TestAStoreOfAContainerStillPresentedOnAPortIsRefusedWithAUsecaseError(t *te
 		t.Fatalf("RequestStore = %v, want a usecases refusal", err)
 	}
 }
+
+// PBT.md Observation 1: a retrieve of the container behind a front that a store job has reserved is a
+// business refusal (container-busy), not a map the next load refuses as inconsistent.
+func TestRetrieveBehindAReservedFrontIsBusyAndTheAisleStaysLoadable(t *testing.T) {
+	h := newHarness(t, tinyLayout())
+	h.stored("A", "IN1")
+	h.stored("B", "IN1")
+	h.store("C", "IN1") // in flight: its front position stays reserved
+	busy := 0
+	for _, c := range []string{"A", "B"} {
+		_, err := h.svc.RequestRetrieve(h.ctx, usecases.RetrieveRequest{AsrsID: "ASRS1", ContainerID: c})
+		switch {
+		case errors.Is(err, usecases.ErrContainerBusy):
+			busy++
+		case err != nil:
+			t.Fatalf("RequestRetrieve(%s) = %v, want nil or ErrContainerBusy", c, err)
+		}
+	}
+	if busy != 1 {
+		t.Fatalf("%d retrieves were busy, want exactly the container behind C's reserved front", busy)
+	}
+	if _, err := memory.NewStorageMaps(h.db).Get(h.ctx, tinyLayout(), 1); err != nil {
+		t.Fatalf("the aisle map must stay loadable: %v", err)
+	}
+}
