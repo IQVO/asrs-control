@@ -16,6 +16,9 @@ Routes (apis/openapi.yaml), each to one `usecases.Service` method:
 - `POST /asrs/{asrsId}/storage-jobs/{storageJobId}/cancellation` -> `Cancel`; 200 when cancelled at once, 202 when
   a CANCEL telegram went to the PLC
 - `POST /asrs/{asrsId}/ports/{portId}/pickups` -> `ConfirmPickup`; 200
+- `GET /asrs/{asrsId}/position-blocks` -> `PositionBlocks` (block id, storage job id, reason, blocked at; no position)
+- `POST /asrs/{asrsId}/position-blocks/{blockId}/releases` -> `ReleasePositionBlock`; 200, optional body
+  `{released_by}`; 404 position-block-not-found is FINAL (invariant 6, ADR 0007)
 
 ## Conventions
 

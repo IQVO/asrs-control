@@ -44,4 +44,4 @@ asrs-control conforms.
   cancel, but the PLC may still move the container, so the job is deliberately not auto-failed. Follow-up:
   reconcile ACKNOWLEDGED jobs against UNIT_STATE / an aisle watchdog.
 - A JOB_FAILED for POSITION_OCCUPIED / CONTAINER_NOT_AT_POSITION means the map disagrees with the rack; the job fails
-  `STORAGE_MAP_MISMATCH` and the position is not quarantined.
+  `STORAGE_MAP_MISMATCH` and the position is not quarantined. (Superseded by ADR 0007: the position is now blocked.)

@@ -38,6 +38,7 @@ response fields (snake_case). No rack position is ever returned.
 | `get_asrs_capacity` | `asrsId` | units total/available, positions total/free, open jobs |
 | `get_storage_job` | `asrsId`, `storageJobId` | the job: kind, container, port, reference, status, reason, plc_reason, accepted_at, ended_at |
 | `list_storage_jobs` | `asrsId`, optional `status`, `cursor`, `limit` (1..100, default 20) | `items` newest first and `nextCursor` (absent on the last page); reshuffles never listed |
+| `list_position_blocks` | `asrsId` | `items` oldest first: `block_id`, `storage_job_id`, `reason`, `blocked_at` (ADR 0007); never a rack position. Releasing is `POST /asrs/{asrsId}/position-blocks/{blockId}/releases` (REST only) |
 
 Errors are `isError` results whose text starts with the REST slug: `asrs-not-found`, `storage-job-not-found`,
 `invalid-parameter` (a malformed cursor, an unknown status, a limit out of range); anything else is a generic

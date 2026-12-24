@@ -19,7 +19,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the MCP tool registry golden file")
 
 // wantTools is the curated, READ-ONLY tool set (ADR 0005), alphabetical like the SDK lists them.
-var wantTools = []string{"get_asrs_capacity", "get_asrs_state", "get_storage_job", "list_asrs", "list_storage_jobs"}
+var wantTools = []string{"get_asrs_capacity", "get_asrs_state", "get_storage_job", "list_asrs", "list_position_blocks", "list_storage_jobs"}
 
 func listTools(t *testing.T, h *harness) []*sdk.Tool {
 	t.Helper()

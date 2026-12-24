@@ -8,6 +8,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/domain/capacity"
 	"github.com/IQVO/asrs-control/internal/domain/equipment"
 	"github.com/IQVO/asrs-control/internal/domain/layout"
+	"github.com/IQVO/asrs-control/internal/domain/scheduling"
 	"github.com/IQVO/asrs-control/internal/domain/storagejob"
 	"github.com/IQVO/asrs-control/internal/domain/storagemap"
 )
@@ -25,6 +26,9 @@ type aisle struct {
 	quiet  bool // a duplicate telegram: nothing changed, nothing to save
 	// accepted are the kinds of the external jobs this unit of work accepted (ADR 0004 metrics).
 	accepted []storagejob.Kind
+	// waiting are the output ports stalled behind a PositionBlock after the scheduling pass (nil = not computed).
+	waiting   []scheduling.Wait
+	scheduled bool
 }
 
 // inAisle runs fn in one unit of work on aisle n, then the scheduler, then saves. The commands it
@@ -56,6 +60,7 @@ func (s *Service) inAisle(ctx context.Context, l layout.Layout, n int, fn func(c
 			s.d.UoW.AfterCommit(ctx, func() { s.d.Downlink.Send(base, l.ID, cmds...) })
 		}
 		s.observeAfterCommit(ctx, base, a)
+		s.observeWaiting(ctx, base, a)
 		return nil
 	})
 }

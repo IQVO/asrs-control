@@ -25,6 +25,8 @@ const (
 	retransmitsName   = "asrs_control.telegrams.retransmitted"
 	outboxBacklogName = "asrs_control.outbox.backlog"
 	outboxLagName     = "asrs_control.outbox.lag"
+	portDisplacedName = "asrs_control.port.displaced"
+	portWaitingName   = "asrs_control.port.waiting_on_block"
 )
 
 // outcomeFailed is the ports.JobMetrics outcome of a failed or cancelled job.
@@ -39,6 +41,7 @@ const (
 	reasonKey  = attribute.Key("reason")
 	asrsKey    = attribute.Key("asrs_id")
 	typeKey    = attribute.Key("telegram_type")
+	portKey    = attribute.Key("port_id")
 )
 
 // OutboxBacklogReader reads the unpublished outbox rows and the age of the oldest one
@@ -55,6 +58,8 @@ type Metrics struct {
 	failed    metric.Int64Counter
 	duration  metric.Float64Histogram
 	retx      metric.Int64Counter
+	displaced metric.Int64Counter
+	waiting   metric.Int64Gauge
 }
 
 var _ ports.JobMetrics = (*Metrics)(nil)
@@ -63,7 +68,7 @@ var _ ports.JobMetrics = (*Metrics)(nil)
 // Setup). It fails only on an invalid instrument definition, a programming error.
 func NewMetrics(provider metric.MeterProvider) (*Metrics, error) {
 	m := &Metrics{meter: provider.Meter(meterName)}
-	var errs [5]error
+	var errs [7]error
 	m.accepted, errs[0] = m.meter.Int64Counter(jobsAcceptedName, metric.WithUnit("{job}"),
 		metric.WithDescription("External storage jobs (STORE, RETRIEVE) accepted, by job_kind."))
 	m.completed, errs[1] = m.meter.Int64Counter(jobsCompletedName, metric.WithUnit("{job}"),
@@ -75,6 +80,11 @@ func NewMetrics(provider metric.MeterProvider) (*Metrics, error) {
 		metric.WithExplicitBucketBoundaries(1, 5, 10, 30, 60, 120, 300, 600, 1800, 3600))
 	m.retx, errs[4] = m.meter.Int64Counter(retransmitsName, metric.WithUnit("{telegram}"),
 		metric.WithDescription("Down telegrams resent because the PLC did not acknowledge them within 2 s, by asrs_id and telegram_type."))
+	m.displaced, errs[5] = m.meter.Int64Counter(portDisplacedName, metric.WithUnit("{container}"),
+		metric.WithDescription("Retrieves that presented over a container whose pickup was never confirmed (ContainerDisplacedAtPort), by asrs_id and port_id."))
+	m.waiting, errs[6] = m.meter.Int64Gauge(portWaitingName, metric.WithUnit("{port}"),
+		metric.WithDescription("1 while an output port's next queued retrieve is unreachable behind a blocked front and the port stalls in order "+
+			"until the position block is released or that retrieve is cancelled (ADR 0007); 0 otherwise. By asrs_id and port_id."))
 	if err := errors.Join(errs[:]...); err != nil {
 		return nil, err
 	}
@@ -136,4 +146,24 @@ func (m *Metrics) ObserveOutbox(read OutboxBacklogReader) (metric.Registration, 
 		o.ObserveFloat64(lag, oldest.Seconds())
 		return nil
 	}, backlog, lag)
+}
+
+// PortDisplaced implements ports.JobMetrics: one ContainerDisplacedAtPort.
+func (m *Metrics) PortDisplaced(ctx context.Context, asrsID, portID string) {
+	if m == nil {
+		return
+	}
+	m.displaced.Add(ctx, 1, metric.WithAttributes(asrsKey.String(asrsID), portKey.String(portID)))
+}
+
+// PortWaitingOnBlock implements ports.JobMetrics: asrs_control.port.waiting_on_block, 1 or 0.
+func (m *Metrics) PortWaitingOnBlock(ctx context.Context, asrsID, portID string, waiting bool) {
+	if m == nil {
+		return
+	}
+	v := int64(0)
+	if waiting {
+		v = 1
+	}
+	m.waiting.Record(ctx, v, metric.WithAttributes(asrsKey.String(asrsID), portKey.String(portID)))
 }

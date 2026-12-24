@@ -48,3 +48,19 @@ func TestEveryRequestIsAServerSpanNamedAfterItsRoutePatternAndIsLogged(t *testin
 		t.Fatalf("access log = %v", line)
 	}
 }
+
+// The liveness probe is never traced: the kubelet hits /healthz every few
+// seconds per pod, and probes must stay out of traces (and the RED histogram).
+func TestRouterDoesNotTraceTheLivenessProbe(t *testing.T) {
+	prev := otel.GetTracerProvider()
+	rec := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec)))
+	t.Cleanup(func() { otel.SetTracerProvider(prev) })
+	h := ahttp.NewRouter(&ahttp.Server{Service: newAPI(t).svc, ServiceName: "asrs-control"}, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
+	if spans := rec.Ended(); len(spans) != 0 {
+		t.Errorf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}

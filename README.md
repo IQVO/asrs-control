@@ -107,7 +107,7 @@ Two read-only binaries over the same read use cases ([ADR 0005](docs/adr/0005-re
 unauthenticated, with no write seam, no MQTT and no Kafka:
 
 - `cmd/mcp`: an MCP server, Streamable HTTP only and stateless, on `:8090` (`/mcp`). Five L1 tools (`list_asrs`,
-  `get_asrs_state`, `get_asrs_capacity`, `get_storage_job`, `list_storage_jobs` keyset-paged), the resource template
+  `get_asrs_state`, `get_asrs_capacity`, `get_storage_job`, `list_storage_jobs` keyset-paged, `list_position_blocks`), the resource template
   `warehouse://asrs-control/asrs/{asrsId}/storage-jobs/{storageJobId}` and the `review_storage_job` prompt
   ([docs](docs/docs/mcp/tools.md)).
 - `cmd/a2a`: an A2A agent, JSON-RPC on `:8093`, Agent Card at `/.well-known/agent-card.json`, skills `job_status` and

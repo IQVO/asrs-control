@@ -18,10 +18,11 @@ description: "Boot errors, refusals and PLC-link symptoms of asrs-control and wh
 | `/readyz` 503 naming `mqtt` | the MQTT link is disconnected | check the broker and `MQTT_URL`; paho reconnects and resubscribes on its own |
 | `422 wrong-port-kind` | a STORE to an OUTPUT port, or a RETRIEVE/pickup at an INPUT port | use the right port kind |
 | `422 port-unreachable` | the retrieve's output port is not in the container's aisle | omit `port_id` (the aisle's first output port is used) or pick a port of that aisle |
-| `422 container-already-stored` / `container-busy` | the container is in the rack, or has an open job | read its job; wait or cancel it |
+| `422 container-already-stored` / `container-busy` | the container is in the rack, or has an open job, or (retrieve) it stands behind a front position a store or reshuffle has reserved | read its job; wait or cancel it; a retrieve behind a reserved front is retried once that store is done |
 | `409 port-not-presenting` on a pickup | the port does not hold that container (yet) | wait for `ContainerPresentedAtPort`; check the container id |
 | `409 job-not-cancellable` | a retrieve on its way to the port (AWAITING_ARRIVAL) | wait for the presentation |
 | Jobs fail `COMMAND_REFUSED` | the PLC refused the command; `plc_reason` has its code (for example `UNKNOWN_PORT` when the PLC's world and the layout differ) | align the PLC configuration and the layout file |
 | Jobs fail `STORAGE_MAP_MISMATCH` | the PLC's rack and the storage map disagree | reconcile the rack; the position is not quarantined automatically |
 | Retrieves wait forever at one port | a presented container's pickup was never confirmed | `POST /asrs/<id>/ports/<port>/pickups` |
 | `Idempotency-Replayed: true` and an old answer | the same `Idempotency-Key` was reused within 24 h | use a new key per intended operation |
+| Projector log `consumed topics do not exist yet; the consumer group has not joined`; the report stays empty on a fresh cluster | By design (ADR 0008): `warehouse.asrs-control.analytics` is created by the first event `cmd/api` publishes; the projector waits for it before joining its group and picks it up on its own, no restart. Before ADR 0008 it joined against the missing topic and stayed silent until restarted. | produce the first asrs-control event (any write through `cmd/api`); on a build older than ADR 0008, restart the projector once the topic exists. `/readyz` does not wait for topics |

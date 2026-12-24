@@ -8,12 +8,12 @@ import (
 
 // assignable applies invariant 2 and the depth rules D1 and D2 (ADR 0002).
 func (m *Map) assignable(p layout.Position) bool {
-	if m.slots[p] != "" || m.reserved[p] != "" {
+	if m.slots[p] != "" || m.reserved[p] != "" || m.Blocked(p) {
 		return false
 	}
-	if p.Depth == 2 { // D1: the front must stay clear until the back is filled
+	if p.Depth == 2 { // D1: the front must stay clear until the back is filled (and not blocked)
 		f := p.Front()
-		return m.slots[f] == "" && m.reserved[f] == ""
+		return m.slots[f] == "" && m.reserved[f] == "" && !m.Blocked(f)
 	}
 	if !m.l.DoubleDeep {
 		return true
@@ -77,12 +77,19 @@ func (m *Map) ReserveStore(jobID, container string, v Velocity) (layout.Position
 	return p, nil
 }
 
-// ReserveRetrieve marks a stored container as leaving with jobID.
+// ReserveRetrieve marks a stored container as leaving with jobID. A back container whose front
+// position is reserved (a store on its way, or a reshuffle destination) is busy: D2 never puts a
+// reservation in front of a leaving container, and checkConsistent refuses the state, so the
+// command refuses it too (PBT.md Observation 1). The caller retries once the front is stored.
 func (m *Map) ReserveRetrieve(jobID, container string) error {
-	if _, in := m.where[container]; !in {
+	p, in := m.where[container]
+	if !in {
 		return ErrContainerNotInRack
 	}
 	if m.retrieving[container] != "" || m.moving[container] != "" {
+		return ErrContainerBusy
+	}
+	if p.Depth == 2 && m.reserved[p.Front()] != "" {
 		return ErrContainerBusy
 	}
 	m.retrieving[container] = jobID

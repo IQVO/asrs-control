@@ -23,6 +23,7 @@ func (a *aisle) schedule(ctx context.Context) error {
 			return err
 		}
 		d := scheduling.Next(a.m, a.u, open)
+		a.waiting, a.scheduled = d.Waiting, true
 		switch d.Action {
 		case scheduling.None:
 			return nil

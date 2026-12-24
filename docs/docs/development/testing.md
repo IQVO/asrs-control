@@ -23,6 +23,18 @@ description: "The test layers of asrs-control, the make targets, the CI jobs tha
 Integration tests start their own containers (testcontainers-go); none reads `DATABASE_URL` or `KAFKA_BROKERS` to
 skip itself (`TestKafkaIntegrationTestsUseTestcontainers`, `TestPostgresIntegrationTestsUseTestcontainers`).
 
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") classifies every domain package and lists its property tests, following the
+fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. The model-based rapid tests (`TestStorageJobModelProp`,
+`TestStorageMapModelProp`, `TestUnitModelProp`, `TestIdempotencyKeyModelProp`, `TestServiceModelProp`) each run random
+command sequences against an independent model and check every return, error, event and invariant, with a `...Coverage`
+twin that fails when an action never ran. `make prop` runs every property test at 1000 checks per property (only the
+packages that import rapid). These tests are what the per-PR mutation job measures: `make mutation` and CI's
+`mutation-fast` run gremlins once per package of the Makefile's `MUTATION_FAST_PKG` (`./internal/domain/*/`, every
+domain package) and `MUTATION_ANALYTICS_PKG` (`./internal/analytics/report/`); `MUTATION.md` records the per-package
+numbers.
+
 ## Local gate
 
 ```bash

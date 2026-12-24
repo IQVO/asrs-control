@@ -1,0 +1,12 @@
+DROP INDEX IF EXISTS idx_analytics_processed_events_occurred_at;
+DROP INDEX IF EXISTS idx_capacity_samples_asrs;
+DROP INDEX IF EXISTS idx_unit_state_changes_unit;
+DROP INDEX IF EXISTS idx_job_failures_failed_at;
+DROP INDEX IF EXISTS idx_presentation_facts_presented_at;
+DROP INDEX IF EXISTS idx_store_facts_stored_at;
+DROP TABLE IF EXISTS capacity_samples;
+DROP TABLE IF EXISTS unit_state_changes;
+DROP TABLE IF EXISTS job_failures;
+DROP TABLE IF EXISTS presentation_facts;
+DROP TABLE IF EXISTS store_facts;
+DROP TABLE IF EXISTS analytics_processed_events;

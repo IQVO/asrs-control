@@ -1,0 +1,70 @@
+---
+id: list-position-blocks
+title: "List the position blocks of an AS/RS"
+description: "Every rack position a storage map mismatch took out of use (ADR 0007), oldest first, as an opaque block id and the storage job that found the mismatch. The rack position itself never leaves the context (invariant 6); an operator finds it on the equipment HMI by the storage job id. Bounded by the layout's positions, so not paged."
+sidebar_label: "List the position blocks of an AS/RS"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: docs/api-reference/rest/asrs-control-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the position blocks of an AS/RS"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/asrs/{asrsId}/position-blocks"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Every rack position a storage map mismatch took out of use (ADR 0007), oldest first, as an opaque block id and the storage job that found the mismatch. The rack position itself never leaves the context (invariant 6); an operator finds it on the equipment HMI by the storage job id. Bounded by the layout's positions, so not paged.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./list-position-blocks.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-position-blocks.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-position-blocks.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

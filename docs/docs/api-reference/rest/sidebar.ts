@@ -54,6 +54,18 @@ const sidebar: SidebarsConfig = {
           label: "Confirm a container was taken from an output port",
           className: "api-method post",
         },
+        {
+          type: "doc",
+          id: "api-reference/rest/list-position-blocks",
+          label: "List the position blocks of an AS/RS",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/release-position-block",
+          label: "Release a position block",
+          className: "api-method post",
+        },
       ],
     },
     {
@@ -74,6 +86,28 @@ const sidebar: SidebarsConfig = {
           type: "doc",
           id: "api-reference/rest/get-readiness",
           label: "Readiness",
+          className: "api-method get",
+        },
+      ],
+    },
+    {
+      type: "category",
+      label: "reports",
+      link: {
+        type: "doc",
+        id: "api-reference/rest/reports",
+      },
+      items: [
+        {
+          type: "doc",
+          id: "api-reference/rest/get-asrs-performance-report",
+          label: "AS/RS KPIs per UTC day",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/get-report-freshness",
+          label: "How far the analytics projection is behind",
           className: "api-method get",
         },
       ],

@@ -1,0 +1,20 @@
+---
+id: reports
+title: "reports"
+description: "reports"
+custom_edit_url: null
+---
+
+
+
+Read-only analytics reports (ADR 0006), served by cmd/asrs-reports from the separate analytical database the projector feeds from this context's own analytics twin. Days are UTC calendar days; from and to are inclusive dates. Ids, codes, counts and instants only: no free text.
+
+
+
+```mdx-code-block
+import DocCardList from '@theme/DocCardList';
+import {useCurrentSidebarCategory} from '@docusaurus/theme-common';
+
+<DocCardList items={useCurrentSidebarCategory().items}/>
+```
+      

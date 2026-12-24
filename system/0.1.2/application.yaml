@@ -1,0 +1,37 @@
+# asrs-control 0.1.2 (v0.1.2, 1ed1375) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: asrs-control
+  name: Asrs Control
+  kind: bounded-context
+  version: 0.1.2
+  description: asrs-control - the WCS AS/RS controller (storage positions, storage jobs, port presentation,
+    reshuffles, equipment state) over telegram protocol v1 on MQTT
+  repository: https://github.com/IQVO/asrs-control
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: wes
+  name: WES
+  summary: 'Warehouse Execution System: planning, releasing and executing work on the floor.'
+boundedContext:
+  id: asrs-control
+  name: Asrs Control
+  classification: Generic
+  tier: WES, WCS subsystem controller
+  purpose: 'Store and retrieve containers in the automated storage and retrieval system at the throughput
+    the WCS needs, and own where each container sits inside the rack: position assignment, one storage
+    job per aisle at a time, port presentation, reshuffles and PackML equipment state, over a telegram
+    protocol on MQTT to the shuttles and lifts. To the WMS the whole AS/RS is one logical location; no
+    rack position is ever published.'
+  publishes:
+  - warehouse.asrs-control.analytics
+  - warehouse.asrs-control.events
+tags:
+- storage-job
+- equipmentunit
+- asrs
+- telegram
+assets: system-assets.yaml
+interactions: interactions.yaml

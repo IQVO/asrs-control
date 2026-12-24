@@ -2,6 +2,7 @@ package usecases_test
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"testing"
 	"time"
@@ -166,4 +167,24 @@ func eventsOf[T any](h *harness) []T {
 		}
 	}
 	return out
+}
+
+// newHarnessLogged builds the harness with a logger, to assert what the use cases log.
+func newHarnessLogged(t *testing.T, l layout.Layout, log *slog.Logger) *harness {
+	t.Helper()
+	st := memory.NewStore()
+	h := &harness{t: t, ctx: context.Background(), db: st, events: memory.NewEvents(st), jobs: memory.NewStorageJobs(st),
+		clock: memory.NewClock(t0), down: memory.NewDownlink()}
+	svc, err := usecases.New(usecases.Deps{Layouts: []layout.Layout{l}, UoW: memory.NewUnitOfWork(st),
+		Maps: memory.NewStorageMaps(st), Jobs: h.jobs, Units: memory.NewUnits(st), Capacity: memory.NewCapacities(st),
+		Telegrams: memory.NewTelegrams(st), Events: h.events, Downlink: h.down, Clock: h.clock, IDs: memory.NewIDs("id-"),
+		Velocity: usecases.VelocityPolicy{Window: 24 * time.Hour, FastRetrievals: 2}, Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Prepare(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	h.svc = svc
+	return h
 }

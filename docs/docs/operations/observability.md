@@ -42,6 +42,8 @@ has no headers: the trace stops at the broker (the PLC is not traced).
 | `asrs_control.telegrams.retransmitted` | counter | `asrs_id`, `telegram_type` | resends after 2 s without an ACK: a rising rate precedes `EQUIPMENT_UNREACHABLE` |
 | `asrs_control.outbox.backlog` | gauge | none | unpublished outbox rows (attempt-capped included) |
 | `asrs_control.outbox.lag` | gauge (s) | none | age of the oldest unpublished row; a growing lag means Kafka is not taking the relay's writes |
+| `asrs_control.port.displaced` | counter | `asrs_id`, `port_id` | a retrieve presented over a container whose pickup was never confirmed (`ContainerDisplacedAtPort`) |
+| `asrs_control.port.waiting_on_block` | gauge (0/1) | `asrs_id`, `port_id` | 1 while the port stalls in order behind a position block (ADR 0007); see the runbook |
 
 The job counters count only what committed (a refusal, a rollback or an `Idempotency-Key` replay counts nothing) and never
 an internal reshuffle. In Prometheus the dots become underscores and counters get `_total` (for example

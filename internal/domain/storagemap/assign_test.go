@@ -244,3 +244,57 @@ func TestPlanReshuffleMayUseTheSameSlotOnAnotherLevel(t *testing.T) {
 		t.Fatalf("reshuffle = %s %s -> %s, want C A1-L1-S1-D1 -> A1-L2-S1-D1", c, from, to)
 	}
 }
+
+// PBT.md Observation 1: D2 (a store is never put in front of a leaving container) also holds the
+// other way round. A back container whose front a store job has reserved cannot be retrieved yet:
+// ReserveRetrieve answers ErrContainerBusy, so the map stays a state Rehydrate accepts.
+func TestReserveRetrieveRefusesABackContainerBehindAReservedFront(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	stored(t, m, "j1", "A", storagemap.Slow) // S2-D2
+	stored(t, m, "j2", "B", storagemap.Slow) // S1-D2
+	front, err := m.ReserveStore("j3", "C", storagemap.Slow)
+	if err != nil || front.Depth != 1 {
+		t.Fatalf("ReserveStore(C) = %s, %v, want a front position", front, err)
+	}
+	behind := "A"
+	if front.Slot == 1 {
+		behind = "B"
+	}
+	if err := m.ReserveRetrieve("j4", behind); !errors.Is(err, storagemap.ErrContainerBusy) {
+		t.Fatalf("ReserveRetrieve(%s) behind the reserved %s = %v, want ErrContainerBusy", behind, front, err)
+	}
+	if _, err := storagemap.Rehydrate(tiny(), m.Snapshot()); err != nil {
+		t.Fatalf("the refused command left a state Rehydrate refuses: %v", err)
+	}
+	// Once the store is done the container is blocked, an ordinary reshuffle case, and may be retrieved.
+	if err := m.CompleteStore("j3", "C", front); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ReserveRetrieve("j5", behind); err != nil {
+		t.Fatalf("ReserveRetrieve(%s) once the front is stored = %v", behind, err)
+	}
+	if _, err := storagemap.Rehydrate(tiny(), m.Snapshot()); err != nil {
+		t.Fatalf("Rehydrate: %v", err)
+	}
+}
+
+// The same rule when the reserved front is the destination of a reshuffle.
+func TestReserveRetrieveRefusesABackContainerBehindAReshuffleDestination(t *testing.T) {
+	m := storagemap.New(tiny(), 1)
+	stored(t, m, "j1", "A", storagemap.Slow) // S2-D2
+	stored(t, m, "j2", "B", storagemap.Slow) // S1-D2
+	stored(t, m, "j3", "C", storagemap.Slow) // S2-D1, blocks A
+	_, _, to, err := m.PlanReshuffle("r1", at(1, 2, 2), storagemap.Fast)
+	if err != nil || to.Depth != 1 {
+		t.Fatalf("PlanReshuffle = %s, %v, want a front destination", to, err)
+	}
+	if to.Slot != 1 {
+		t.Fatalf("destination %s, want the slot of B", to)
+	}
+	if err := m.ReserveRetrieve("j4", "B"); !errors.Is(err, storagemap.ErrContainerBusy) {
+		t.Fatalf("ReserveRetrieve(B) behind the reshuffle destination = %v, want ErrContainerBusy", err)
+	}
+	if _, err := storagemap.Rehydrate(tiny(), m.Snapshot()); err != nil {
+		t.Fatalf("Rehydrate: %v", err)
+	}
+}

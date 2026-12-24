@@ -1,0 +1,70 @@
+---
+id: release-position-block
+title: "Release a position block"
+description: "An operator found the rack and the storage map agree again; the position is back in use, counts as free again and is raised as StoragePositionUnblocked (with AsrsCapacityChanged) in the same unit of work. A released or unknown block is `404 position-block-not-found`; `409 idempotency-key-reused` is the Idempotency-Key middleware refusing a key already used with another body (fleet rule R4). The body is optional."
+sidebar_label: "Release a position block"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: docs/api-reference/rest/asrs-control-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Release a position block"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/asrs/{asrsId}/position-blocks/{blockId}/releases"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+An operator found the rack and the storage map agree again; the position is back in use, counts as free again and is raised as StoragePositionUnblocked (with AsrsCapacityChanged) in the same unit of work. A released or unknown block is `404 position-block-not-found`; `409 idempotency-key-reused` is the Idempotency-Key middleware refusing a key already used with another body (fleet rule R4). The body is optional.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./release-position-block.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./release-position-block.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./release-position-block.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

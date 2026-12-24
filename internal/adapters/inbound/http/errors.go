@@ -62,6 +62,7 @@ var problemCatalogue = []struct {
 	{usecases.ErrPortNotPresenting, problem{http.StatusConflict, "port-not-presenting", "The output port does not hold that container", classRetryable}},
 	{storagejob.ErrNotCancellable, problem{http.StatusConflict, "job-not-cancellable", "The container is already on its way to the port", classRetryable}},
 	{storagejob.ErrJobEnded, problem{http.StatusConflict, "job-ended", "The storage job has already ended", classRetryable}},
+	{usecases.ErrBlockNotFound, problem{http.StatusNotFound, "position-block-not-found", "Position block not found (or already released)", classFinal}},
 }
 
 func problemFor(err error) problem {

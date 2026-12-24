@@ -12,7 +12,6 @@ import ApiLogo from "@theme/ApiLogo";
 import Heading from "@theme/Heading";
 import SchemaTabs from "@theme/SchemaTabs";
 import TabItem from "@theme/TabItem";
-import Export from "@theme/ApiExplorer/Export";
 
 <span
   className={"theme-doc-version-badge badge badge--secondary"}
@@ -41,6 +40,10 @@ with another body is `409 idempotency-key-reused`. Only 2xx and FINAL refusals a
 `wrong-port-kind`. RETRYABLE refusals release the key, so a retry under the same key executes again:
 `unknown-container`, `container-busy`, `container-already-stored`, `storage-full`, `aisle-unavailable`,
 `port-unreachable`, `port-not-presenting`, `job-not-cancellable`, `job-ended`.
+
+**Reports** (tag `reports`, ADR 0006) are the one exception to camelCase and to omitted-when-absent: read-only
+analytics served by `cmd/asrs-reports` on its own port (per-path server) from the separate analytical database,
+snake_case, with explicit nulls where a figure has no defined value.
 
 **Errors** are RFC 9457 `application/problem+json` with a stable `code`. No authentication (fleet rule).
 

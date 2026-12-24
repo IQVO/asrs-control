@@ -103,6 +103,27 @@ func URL(t *testing.T) string {
 	return url
 }
 
+// EmptyURL is the DSN of a fresh, EMPTY database (no migrations): the analytical
+// databases are separate from the OLTP one, and their binaries run their own
+// embedded migrations on it.
+func EmptyURL(t *testing.T) string {
+	t.Helper()
+	once.Do(start)
+	if errStart != nil {
+		t.Fatalf("start postgres: %v", errStart)
+	}
+	ctx := context.Background()
+	name := fmt.Sprintf("e_%d", seq.Add(1))
+	if err := admin(ctx, `CREATE DATABASE `+name); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	url, err := dbURL(ctx, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return url
+}
+
 // Pool opens a pool on a fresh database, closed at cleanup.
 func Pool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
