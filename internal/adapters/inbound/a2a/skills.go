@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/IQVO/asrs-control/internal/errdesc"
+
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/a2aproject/a2a-go/v2/a2asrv"
 	"go.opentelemetry.io/otel"
@@ -53,15 +55,25 @@ func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Even
 	if p != nil {
 		return reply(ec, envelope{Problem: p}, p.summary())
 	}
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
+	name := spanSkill(req.Skill)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+name)
 	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	span.SetAttributes(attribute.String("a2a.skill", name))
 	dto, p := run(ctx, deps, req)
 	if p != nil {
-		span.SetStatus(codes.Error, p.Detail)
+		span.SetStatus(codes.Error, p.Title) // Detail can quote client text
 		return reply(ec, envelope{Skill: req.Skill, Problem: p}, p.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: &dto}, dto.summary)
+}
+
+// spanSkill bounds the client-chosen skill id to the offered ones before it names a span.
+func spanSkill(id string) string {
+	switch id {
+	case skillJobStatus, skillAsrsCapacity:
+		return id
+	}
+	return "unknown"
 }
 
 func run(ctx context.Context, deps Deps, req skillRequest) (skillDTO, *problem) {
@@ -174,7 +186,7 @@ func problemFromUseCase(ctx context.Context, err error) *problem {
 		return &problem{Type: "storage-job-not-found", Title: "Storage job not found", Status: 404,
 			Detail: "no STORE or RETRIEVE job with that storageJobId exists in that AS/RS"}
 	default:
-		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", errdesc.Describe(err))
 		return &problem{Type: "internal-error", Title: "Internal server error", Status: 500,
 			Detail: "the skill failed; see the server logs (trace id in the response metadata)"}
 	}

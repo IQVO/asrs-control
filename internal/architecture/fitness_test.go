@@ -53,6 +53,7 @@ func TestMCPAdapterDependencyRule(t *testing.T) {
 							"**.internal.adapters.inbound.mcp.**",
 							"**.internal.application.**",
 							"**.internal.domain.**",
+							"**.internal.errdesc", // stdlib-only error describer (ADR 0009)
 						},
 					},
 				},

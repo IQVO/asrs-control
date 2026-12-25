@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // maxBodyBytes bounds a request body; every body here is a few hundred bytes.
@@ -68,7 +70,7 @@ type storeMarker interface{ doNotStore() }
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	p := problemFor(err)
 	if p == internalProblem {
-		slog.ErrorContext(r.Context(), "request failed", "error", logSafe(err.Error()), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
+		slog.ErrorContext(r.Context(), "request failed", "error", errdesc.Describe(err), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
 		writeProblem(w, r, p, "an unexpected error occurred")
 		return
 	}

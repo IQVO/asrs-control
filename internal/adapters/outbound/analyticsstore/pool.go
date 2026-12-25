@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/IQVO/asrs-control/internal/adapters/outbound/pgtrace"
+
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres" // the postgres:// driver
 	"github.com/golang-migrate/migrate/v4/source/iofs"
@@ -63,7 +65,7 @@ func newPool(ctx context.Context, databaseURL string, conns int32, timeout strin
 		_, err := conn.Exec(ctx, "SET statement_timeout = '"+timeout+"'")
 		return err
 	}
-	return pgxpool.NewWithConfig(ctx, cfg)
+	return pgtrace.Open(ctx, cfg)
 }
 
 // RunMigrations applies every pending embedded analytical migration against
