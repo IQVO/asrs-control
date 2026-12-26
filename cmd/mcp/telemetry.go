@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/IQVO/asrs-control/internal/adapters/outbound/telemetry"
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // telemetryFlushTimeout bounds the final export so a dead Collector cannot stretch a shutdown.
@@ -29,7 +30,7 @@ func startTelemetry(log *slog.Logger, serviceName, serviceVersion, endpoint stri
 		ctx, cancel := context.WithTimeout(context.Background(), telemetryFlushTimeout)
 		defer cancel()
 		if err := shutdown(ctx); err != nil {
-			log.Warn("telemetry flush failed on shutdown", "error", err)
+			log.Warn("telemetry flush failed on shutdown", "error", errdesc.Describe(err))
 		}
 	}, nil
 }

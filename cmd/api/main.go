@@ -11,11 +11,13 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 func main() {
 	if err := runMain(); err != nil {
-		slog.Error("asrs-control exited with error", "error", err)
+		slog.Error("asrs-control exited with error", "error", errdesc.Describe(err))
 		os.Exit(1)
 	}
 }

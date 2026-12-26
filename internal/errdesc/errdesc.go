@@ -33,7 +33,7 @@ func Describe(err error) string {
 	case errors.As(err, &timeErr):
 		return "invalid timestamp"
 	}
-	return Line(err.Error())
+	return Line(scrub(err.Error(), err))
 }
 
 // Line strips CR and LF from s so it cannot forge a log line.

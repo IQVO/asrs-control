@@ -42,6 +42,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/adapters/outbound/system"
 	"github.com/IQVO/asrs-control/internal/application/usecases"
 	layoutfile "github.com/IQVO/asrs-control/internal/config"
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // shutdownTimeout bounds the HTTP drain.
@@ -78,7 +79,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("asrs-control a2a exited with error", "error", err)
+		slog.Error("asrs-control a2a exited with error", "error", errdesc.Describe(err))
 		os.Exit(1)
 	}
 }
