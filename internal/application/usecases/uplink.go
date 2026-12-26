@@ -146,7 +146,7 @@ func (a *aisle) jobFailed(ctx context.Context, t telegrams.UpTelegram) error {
 func (a *aisle) unitState(ctx context.Context, t telegrams.UpTelegram) error {
 	st, err := equipment.ParseState(t.State)
 	if err != nil {
-		a.s.d.Log.WarnContext(ctx, "UNIT_STATE with an unknown state; ignored", "unit", sanitizeLog(t.UnitID), "error", sanitizeErr(err))
+		a.s.d.Log.WarnContext(ctx, "UNIT_STATE with an unknown state; ignored", "unit", sanitizeLog(t.UnitID))
 		return nil
 	}
 	ev, changed := a.u.Report(st, a.now, t.Timestamp)

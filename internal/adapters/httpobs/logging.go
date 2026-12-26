@@ -1,9 +1,7 @@
-// Package requestlog is the access-log middleware of the HTTP servers
-// (cmd/api REST router (and any later HTTP binary)). It is its own package, not a
-// file of internal/adapters/inbound/http, because the MCP read-only fitness
-// test forbids cmd/mcp importing any path containing inbound/http: the MCP
-// binary shares this logger without pulling in the REST adapter.
-package requestlog
+// Package httpobs is the observability chain of every HTTP server: RequestID, the otelchi server
+// span, the request-duration histogram and the access log, probes excluded (ADR 0009). It sits
+// outside inbound/http because the MCP read-only fitness test forbids cmd/mcp importing that path.
+package httpobs
 
 import (
 	"log/slog"
@@ -31,6 +29,10 @@ func sanitizeForLog(s string) string {
 func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isProbe(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			start := time.Now()
 

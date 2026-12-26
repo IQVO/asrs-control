@@ -32,6 +32,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/adapters/outbound/analyticsstore"
 	"github.com/IQVO/asrs-control/internal/adapters/outbound/telemetry"
 	"github.com/IQVO/asrs-control/internal/bootretry"
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // shutdownTimeout bounds the HTTP server's graceful drain.
@@ -71,7 +72,7 @@ func main() {
 	err := run(ctx, os.Getenv)
 	stop()
 	if err != nil {
-		slog.Error("asrs-reports exited with error", "error", err)
+		slog.Error("asrs-reports exited with error", "error", errdesc.Describe(err))
 		os.Exit(1)
 	}
 }

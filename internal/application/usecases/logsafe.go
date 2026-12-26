@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"errors"
 	"strings"
 )
 
@@ -13,10 +14,15 @@ func sanitizeLog(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "\r", ""), "\n", "")
 }
 
-// sanitizeErr is sanitizeLog for an error's text ("" for a nil error).
+// sanitizeErr describes err for a log line: a database error keeps its SQLSTATE
+// only, any other text loses its line breaks ("" for a nil error).
 func sanitizeErr(err error) string {
 	if err == nil {
 		return ""
+	}
+	var db interface{ SQLState() string }
+	if errors.As(err, &db) {
+		return "database error (SQLSTATE " + sanitizeLog(db.SQLState()) + ")"
 	}
 	return sanitizeLog(err.Error())
 }

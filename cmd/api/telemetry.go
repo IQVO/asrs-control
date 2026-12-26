@@ -11,6 +11,7 @@ import (
 	"github.com/IQVO/asrs-control/internal/adapters/mqtt"
 	"github.com/IQVO/asrs-control/internal/adapters/outbound/telemetry"
 	"github.com/IQVO/asrs-control/internal/application/ports"
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // telemetryFlushTimeout bounds the final export attempt, so an unreachable Collector cannot
@@ -36,7 +37,7 @@ func startTelemetry(log *slog.Logger, cfg config) (func(), error) {
 		ctx, cancel := context.WithTimeout(context.Background(), telemetryFlushTimeout)
 		defer cancel()
 		if err := shutdown(ctx); err != nil {
-			log.Warn("telemetry flush failed on shutdown", "error", err)
+			log.Warn("telemetry flush failed on shutdown", "error", errdesc.Describe(err))
 		}
 	}, nil
 }
@@ -47,7 +48,7 @@ func startTelemetry(log *slog.Logger, cfg config) (func(), error) {
 func newMetrics(log *slog.Logger) *telemetry.Metrics {
 	m, err := telemetry.NewMetrics(otel.GetMeterProvider())
 	if err != nil {
-		log.Warn("asrs-control metrics unavailable", "error", err)
+		log.Warn("asrs-control metrics unavailable", "error", errdesc.Describe(err))
 		return nil
 	}
 	return m
@@ -75,7 +76,7 @@ func observeOutbox(log *slog.Logger, m *telemetry.Metrics, read telemetry.Outbox
 		return
 	}
 	if _, err := m.ObserveOutbox(read); err != nil {
-		log.Warn("outbox gauges unavailable", "error", err)
+		log.Warn("outbox gauges unavailable", "error", errdesc.Describe(err))
 	}
 }
 

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // maxBodyBytes bounds a request body; every body here is a few hundred bytes.
@@ -68,7 +70,7 @@ type storeMarker interface{ doNotStore() }
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	p := problemFor(err)
 	if p == internalProblem {
-		slog.ErrorContext(r.Context(), "request failed", "error", logSafe(err.Error()), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
+		slog.ErrorContext(r.Context(), "request failed", "error", errdesc.Describe(err), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
 		writeProblem(w, r, p, "an unexpected error occurred")
 		return
 	}
@@ -97,7 +99,7 @@ func recoverPanic(next http.Handler) http.Handler {
 			if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 				panic(rec)
 			}
-			slog.ErrorContext(r.Context(), "handler panicked", "panic", logSafe(fmt.Sprint(rec)), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
+			slog.ErrorContext(r.Context(), "handler panicked", "panic", logSafe(panicText(rec)), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
 			writeProblem(w, r, internalProblem, "an unexpected error occurred")
 		}()
 		next.ServeHTTP(w, r)
@@ -106,3 +108,11 @@ func recoverPanic(next http.Handler) http.Handler {
 
 // logSafe strips CR and LF from a request-derived value before it is logged.
 func logSafe(s string) string { return strings.NewReplacer("\r", "", "\n", "").Replace(s) }
+
+// panicText is the log text of a recovered value: an error is described, never quoted.
+func panicText(rec any) string {
+	if err, ok := rec.(error); ok {
+		return errdesc.Describe(err)
+	}
+	return fmt.Sprint(rec)
+}
