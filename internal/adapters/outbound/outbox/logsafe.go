@@ -2,6 +2,8 @@ package outbox
 
 import (
 	"strings"
+
+	"github.com/IQVO/asrs-control/internal/errdesc"
 )
 
 // Event-derived values (CloudEvent ids, types, subjects, payload fields, decode
@@ -13,10 +15,5 @@ func sanitizeLog(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "\r", ""), "\n", "")
 }
 
-// sanitizeErr is sanitizeLog for an error's text ("" for a nil error).
-func sanitizeErr(err error) string {
-	if err == nil {
-		return ""
-	}
-	return sanitizeLog(err.Error())
-}
+// sanitizeErr describes err for a log line without quoting input data ("" for a nil error).
+func sanitizeErr(err error) string { return errdesc.Describe(err) }

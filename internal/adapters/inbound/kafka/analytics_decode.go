@@ -1,8 +1,12 @@
 package kafka
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/IQVO/asrs-control/internal/errdesc"
 
 	ce "github.com/cloudevents/sdk-go/v2/event"
 
@@ -76,10 +80,10 @@ type analyticsData struct {
 func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 	var d analyticsData
 	if err := evt.DataAs(&d); err != nil {
-		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), err)
+		return report.Event{}, fmt.Errorf("decode %s %s data: %s", kind, evt.ID(), dataFault(evt))
 	}
 	if want := d.subject(kind); evt.Subject() == "" || evt.Subject() != want {
-		return report.Event{}, fmt.Errorf("%s %s: the aggregate id %q does not match the subject %q", kind, evt.ID(), want, evt.Subject())
+		return report.Event{}, fmt.Errorf("%s %s: the aggregate id does not match the subject", kind, evt.ID())
 	}
 	e := report.Event{
 		Kind: kind, EventID: evt.ID(), At: evt.Time().UTC(), AsrsID: d.AsrsID, OccurredAt: d.instant(kind).UTC(),
@@ -92,6 +96,20 @@ func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 		return report.Event{}, err
 	}
 	return e, nil
+}
+
+// dataFault says why the data of evt does not decode. The SDK's DataAs error embeds the whole
+// payload, so the bytes are decoded again and only the class and field are reported.
+func dataFault(evt ce.Event) string {
+	var d analyticsData
+	err := json.Unmarshal(evt.Data(), &d)
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	var ts *time.ParseError
+	if errors.As(err, &syntax) || errors.As(err, &typ) || errors.As(err, &ts) {
+		return errdesc.Describe(err)
+	}
+	return "invalid payload"
 }
 
 // subject is the aggregate id the fact's CloudEvents subject must carry: the

@@ -121,7 +121,7 @@ func validate(t Telegram) error {
 	case StateRequest:
 		return nil
 	default:
-		return fmt.Errorf("MALFORMED: unknown type %q", t.Type)
+		return errors.New("MALFORMED: unknown type")
 	}
 }
 

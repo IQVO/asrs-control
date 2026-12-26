@@ -7,6 +7,8 @@ package postgres
 import (
 	"context"
 
+	"github.com/IQVO/asrs-control/internal/adapters/outbound/pgtrace"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -32,5 +34,5 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		return err
 	}
 
-	return pgxpool.NewWithConfig(ctx, config)
+	return pgtrace.Open(ctx, config)
 }

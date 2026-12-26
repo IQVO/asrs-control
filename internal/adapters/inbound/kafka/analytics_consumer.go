@@ -128,7 +128,7 @@ func (c *AnalyticsConsumer) Close() error {
 func (c *AnalyticsConsumer) HandleMessage(ctx context.Context, msg kafkago.Message) error {
 	evt, err := cloudevents.Decode(msg.Value)
 	if err != nil {
-		c.skipped(ctx, msg, err)
+		c.skipped(ctx, msg, cloudevents.ErrNotCloudEvent) // the decode error quotes the message
 		return nil
 	}
 	kind, projected := projectedKinds()[evt.Type()]

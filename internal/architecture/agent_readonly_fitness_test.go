@@ -40,7 +40,7 @@ func TestA2AAdapterDependencyRule(t *testing.T) {
 		assertArchGoPasses(t, archgo.CheckArchitecture(moduleInfo, configuration.Config{DependenciesRules: []*configuration.DependenciesRule{{
 			Package: "**.internal.adapters.inbound.a2a.**",
 			ShouldOnlyDependsOn: &configuration.Dependencies{Internal: []string{"**.internal.adapters.inbound.a2a.**",
-				"**.internal.application.**", "**.internal.domain.**"}},
+				"**.internal.application.**", "**.internal.domain.**", "**.internal.errdesc"}},
 		}}}))
 	})
 	t.Run("nothing else depends on the a2a adapter", func(t *testing.T) {

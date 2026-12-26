@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/IQVO/asrs-control/internal/errdesc"
+
 	pahomqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
@@ -58,7 +60,7 @@ func NewLink(brokerURL, clientID, asrsID string, up Uplink, now func() time.Time
 	l := newLink(asrsID, up, now, log, opts...)
 	c, err := connect(brokerURL, clientID, func(c pahomqtt.Client) {
 		if err := subscribe(c, telegram.UpTopic(asrsID), l.handler()); err != nil {
-			log.Warn("mqtt subscribe failed; retried on the next reconnect", "asrs", asrsID, "error", err)
+			log.Warn("mqtt subscribe failed; retried on the next reconnect", "asrs", asrsID, "error", errdesc.Describe(err))
 		}
 	})
 	if err != nil {
@@ -129,7 +131,7 @@ func (l *Link) publish(ctx context.Context, t telegram.Telegram, track, retransm
 	b, err := telegram.Encode(t)
 	if err != nil {
 		failSpan(span, err)
-		l.log.ErrorContext(ctx, "cannot encode telegram", "asrs", l.asrsID, "type", t.Type, "error", err)
+		l.log.ErrorContext(ctx, "cannot encode telegram", "asrs", l.asrsID, "type", t.Type, "error", errdesc.Describe(err))
 		return
 	}
 	if track {
@@ -137,7 +139,7 @@ func (l *Link) publish(ctx context.Context, t telegram.Telegram, track, retransm
 	}
 	if err := l.pub(telegram.DownTopic(l.asrsID), b); err != nil {
 		failSpan(span, err)
-		l.log.WarnContext(ctx, "mqtt publish failed; the retransmitter retries", "telegramId", t.ID, "error", err)
+		l.log.WarnContext(ctx, "mqtt publish failed; the retransmitter retries", "telegramId", t.ID, "error", errdesc.Describe(err))
 	}
 }
 
@@ -163,7 +165,7 @@ func (l *Link) handle(ctx context.Context, payload []byte) {
 }
 
 func (l *Link) refuseMalformed(ctx context.Context, t telegram.Telegram, err error) error {
-	l.log.WarnContext(ctx, "malformed up telegram", "asrs", l.asrsID, "telegramId", t.ID, "error", err)
+	l.log.WarnContext(ctx, "malformed up telegram", "asrs", l.asrsID, "telegramId", t.ID, "error", errdesc.Describe(err))
 	if t.ID != "" {
 		l.send(ctx, telegram.NewAck(t, errors.New(reasonMalformed), l.newID(), l.now()), false)
 	}
@@ -173,7 +175,7 @@ func (l *Link) refuseMalformed(ctx context.Context, t telegram.Telegram, err err
 func (l *Link) onUp(ctx context.Context, t telegram.Telegram) error {
 	ackID, err := l.up.HandleUp(ctx, l.asrsID, toUp(t))
 	if err != nil {
-		l.log.ErrorContext(ctx, "up telegram not applied; not acknowledged, the PLC retransmits it", "telegramId", t.ID, "type", t.Type, "error", err)
+		l.log.ErrorContext(ctx, "up telegram not applied; not acknowledged, the PLC retransmits it", "telegramId", t.ID, "type", t.Type, "error", errdesc.Describe(err))
 		return err
 	}
 	l.send(ctx, telegram.NewAck(t, nil, ackID, l.now()), false)
@@ -194,7 +196,7 @@ func (l *Link) onAck(ctx context.Context, t telegram.Telegram) error {
 		return nil
 	}
 	if err := l.up.HandleAck(ctx, l.asrsID, t.AckOf, accepted, t.Reason); err != nil {
-		l.log.ErrorContext(ctx, "ACK not applied; the command is resent so the PLC answers again", "telegramId", t.AckOf, "error", err)
+		l.log.ErrorContext(ctx, "ACK not applied; the command is resent so the PLC answers again", "telegramId", t.AckOf, "error", errdesc.Describe(err))
 		l.retx.Track(orig, l.wall())
 		return err
 	}
@@ -231,12 +233,12 @@ func (l *Link) expire(ctx context.Context, t telegram.Telegram) {
 	if !l.retx.Forget(t.ID) {
 		return // acknowledged in the meantime
 	}
-	l.log.Warn("telegram never acknowledged", "asrs", l.asrsID, "telegramId", t.ID, "type", t.Type)
+	l.log.WarnContext(ctx, "telegram never acknowledged", "asrs", l.asrsID, "telegramId", t.ID, "type", t.Type)
 	if t.Type == telegram.StateRequest {
 		return
 	}
 	if err := l.up.HandleExpired(ctx, l.asrsID, t.ID); err != nil {
-		l.log.Error("expiry not applied", "telegramId", t.ID, "error", err)
+		l.log.ErrorContext(ctx, "expiry not applied", "telegramId", t.ID, "error", errdesc.Describe(err))
 	}
 }
 

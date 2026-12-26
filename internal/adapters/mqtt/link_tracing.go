@@ -2,6 +2,9 @@ package mqtt
 
 import (
 	"context"
+	"errors"
+
+	"github.com/IQVO/asrs-control/internal/errdesc"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -66,12 +69,13 @@ func tagTelegram(span trace.Span, t telegram.Telegram) {
 	if t.ID != "" {
 		span.SetAttributes(attrTelegramID.String(t.ID))
 	}
-	if t.Type != "" {
+	if t.Type == telegram.Ack || telegram.IsUp(t.Type) { // any other value is payload text
 		span.SetAttributes(attrType.String(string(t.Type)))
 	}
 }
 
 func failSpan(span trace.Span, err error) {
-	span.RecordError(err)
-	span.SetStatus(codes.Error, err.Error())
+	reason := errdesc.Describe(err)
+	span.RecordError(errors.New(reason))
+	span.SetStatus(codes.Error, reason)
 }
